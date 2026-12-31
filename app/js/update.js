@@ -26,6 +26,33 @@ export function isNewer(remote, current = APP_VERSION) {
   return false;
 }
 
+/**
+ * Asset-Klassifikation – tolerant gegen die historischen Namens-Schemata
+ * (Leerzeichen, Punkte, Bindestriche). GitHubs API normalisiert Leerzeichen
+ * zu Punkten; die fruehere exakte Namensgleichheit brach, sobald ein Upload
+ * vom Konventionsnamen abwich. Diese Funktionen sind bewusst DOM-frei und
+ * exportiert, damit sie separat testbar sind.
+ */
+export function isSetupAsset(name) {
+  const n = String(name || '');
+  return /^secondmind[\s.\-_]*setup/i.test(n) && /\.exe$/i.test(n);
+}
+
+export function isPortableAsset(name, version = '') {
+  const n = String(name || '');
+  if (!/\.exe$/i.test(n) || /setup/i.test(n)) return false;
+  if (/portable/i.test(n)) return true;
+  // Fallback: "secondmind" + Version + ".exe" ohne "portable"/"setup"
+  // (historisch "secondmind 1.0.26.exe" -> API normalisiert zu Punkten).
+  const ver = String(version || '').replace(/^v/i, '');
+  const re = new RegExp('^secondmind[\\s.\\-_]*' + ver.replace(/\./g, '\\.') + '[\\s.\\-_]*\\.exe$', 'i');
+  return re.test(n);
+}
+
+export function isApkAsset(name, version = '') {
+  return String(name || '') === `secondmind-${String(version || '').replace(/^v/i, '')}.apk`;
+}
+
 /** Neuestes Release von GitHub holen. Liefert Status + Asset-URLs. */
 export async function fetchLatest(which = platform) {
   const repo = REPOS[which];
@@ -96,14 +123,17 @@ export function openUpdateSheet(res) {
       sheet.querySelector('#updLater').onclick = () => handle.close();
       sheet.querySelector('#updNow').onclick = async () => {
         handle.close();
-        const url = (name) => res.assets.find((a) => a.name === name)?.url || null;
+        const asset = (pred) => res.assets.find(pred) || null;
         let target;
         if (platform === 'android') {
-          target = { url: url(`secondmind-${res.version}.apk`), version: res.version };
+          const apk = asset((a) => isApkAsset(a.name, res.version));
+          target = { url: apk?.url || null, version: res.version };
         } else {
+          const setup = asset((a) => isSetupAsset(a.name));
+          const portable = asset((a) => isPortableAsset(a.name, res.version));
           target = {
-            setupUrl: url(`secondmind-Setup-${res.version}.exe`),
-            portableUrl: url(`secondmind-${res.version}-portable.exe`),
+            setupUrl: setup?.url || null,
+            portableUrl: portable?.url || null,
             version: res.version,
           };
         }
