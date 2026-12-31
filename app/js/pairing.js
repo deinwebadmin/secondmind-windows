@@ -16,6 +16,7 @@ import * as db from './db.js';
 import * as C from './crypto.js';
 import * as S from './sheets.js';
 import { platform, scanQr as bridgeScanQr, pairSend as bridgePairSend } from './bridge.js';
+import { download } from './util.js';
 
 /* ---------------- QR-Generator (gelieferte kleine Dependency) ---------------- */
 
@@ -177,13 +178,29 @@ export async function startLanOffer(container) {
   return res;
 }
 
-/** Empfänger: auf die eingehende Übergabe warten (max. 120 s). */
+/** Empfänger: auf die eingehende Übergabe warten (max. 120 s). Ungültige bzw.
+    verfälschte Übergaben (fremde POSTs im WLAN) werden ignoriert und die Session
+    bleibt offen, bis ein gültiger Payload oder das Timeout eintritt. */
 export async function waitLanOffer() {
-  const res = await bridgePairSend({ action: 'wait' });
-  if (!res?.ok) return { ok: false, error: res?.error || 'Zeitüberschreitung' };
-  const dekB64 = await C.openSealedSession(res.payload, res.secret || '');
-  const fp = await adoptKeyNow(dekB64);
-  return { ok: true, fingerprint: fp, sas: await C.sasCode(res.secret, dekB64) };
+  let bad = 0;
+  for (;;) {
+    const res = await bridgePairSend({ action: 'wait' });
+    if (!res?.ok) return { ok: false, error: res?.error || 'Zeitüberschreitung' };
+    let dekB64;
+    try {
+      dekB64 = await C.openSealedSession(res.payload, res.secret || '');
+    } catch {
+      bad++;
+      if (bad >= 10) {
+        // Auffällig viele ungültige Übergaben: sauber abbrechen statt endlos warten.
+        await bridgePairSend({ action: 'cancel' });
+        return { ok: false, error: 'Wiederholt ungültige Übergabe empfangen' };
+      }
+      continue;
+    }
+    const fp = await adoptKeyNow(dekB64);
+    return { ok: true, fingerprint: fp, sas: await C.sasCode(res.secret, dekB64) };
+  }
 }
 
 /** Sender (hält den Schlüssel): gescannte LAN-Session beantworten. */
@@ -201,15 +218,7 @@ export async function sendViaLan(lan) {
 export async function exportKeyFile(password = '') {
   const obj = await C.makeKeyFile(password);
   const name = `secondmind-schluessel-${new Date().toISOString().slice(0, 10)}.smkey`;
-  const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  download(name, JSON.stringify(obj, null, 2), 'application/json');
   await db.setSetting('keyBackupDone', true);      // D.6: Sicherung erledigt
   return name;
 }

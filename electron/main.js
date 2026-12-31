@@ -359,7 +359,14 @@ function beginPairing() {
 
 function waitPairing() {
   if (!pairState) return Promise.resolve({ ok: false, error: 'keine Session' });
-  if (pairState.received) return Promise.resolve(pairState.received);
+  if (pairState.received) {
+    // Empfangenen Payload konsumieren, damit ein erneutes wait wieder auf
+    // neue POSTs wartet (der Renderer prüft den Payload und kann bei
+    // ungültiger Übergabe erneut anfragen).
+    const r = pairState.received;
+    pairState.received = null;
+    return Promise.resolve(r);
+  }
   return new Promise((resolve) => { pairState.resolver = resolve; });
 }
 
