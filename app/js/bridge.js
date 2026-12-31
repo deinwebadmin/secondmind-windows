@@ -145,7 +145,7 @@ export async function applyUpdate(target) {
     const p = await nativePlugin();
     if (p?.installApk && target?.url) {
       try {
-        return await p.installApk({ url: target.url });
+        return await p.installApk({ url: target.url, digest: target.digest || null });
       } catch (e) {
         const msg = String(e?.message || e || '');
         if (msg.includes('permission')) return { needsPermission: true };

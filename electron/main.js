@@ -9,6 +9,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
+const crypto = require('crypto');
 
 const APP_DIR = path.join(__dirname, '..', 'app');
 const MIME = {
@@ -197,12 +198,21 @@ ipcMain.handle('sm:update-app', async (_e, target) => {
     } catch { /* Ordner nicht lesbar -> portable annehmen */ }
     const url = installed ? target?.setupUrl : (target?.portableUrl || target?.setupUrl);
     if (!/^https:\/\/github\.com\//i.test(String(url || ''))) return { error: 'ungültige Download-URL' };
+    const digest = installed ? target?.setupDigest : (target?.portableDigest || target?.setupDigest);
 
     // Download (GitHub leitet auf objects.githubusercontent.com um)
     const res = await fetch(url);
     if (!res.ok) return { error: 'Download fehlgeschlagen (HTTP ' + res.status + ')' };
     const buf = Buffer.from(await res.arrayBuffer());
     if (buf.length < 1_000_000) return { error: 'Download unvollständig' };
+
+    // Integrität: ist eine Prüfsumme mitgeliefert, wird der Download
+    // verifiziert – ein Mismatch blockiert die Installation vollständig.
+    const unverified = !digest;
+    if (digest) {
+      const sum = crypto.createHash('sha256').update(buf).digest('hex');
+      if (sum.toLowerCase() !== String(digest).toLowerCase()) return { error: 'Prüfsumme falsch' };
+    }
 
     const temp = app.getPath('temp');
     const vbsPath = path.join(temp, 'secondmind-update.vbs');
@@ -216,7 +226,7 @@ ipcMain.handle('sm:update-app', async (_e, target) => {
       ].join('\r\n'), 'ascii');
       spawn('wscript.exe', [vbsPath], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
       setTimeout(() => app.exit(0), 400);
-      return { ok: true, mode: 'setup' };
+      return { ok: true, mode: 'setup', unverified };
     }
 
     // Portable: Download nach temp, dann nach dem Beenden überschreiben + Start
@@ -239,7 +249,7 @@ ipcMain.handle('sm:update-app', async (_e, target) => {
     ].join('\r\n'), 'ascii');
     spawn('wscript.exe', [vbsPath], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
     setTimeout(() => app.exit(0), 400);
-    return { ok: true, mode: 'portable' };
+    return { ok: true, mode: 'portable', unverified };
   } catch (e) {
     return { error: e?.message || 'Update fehlgeschlagen' };
   }

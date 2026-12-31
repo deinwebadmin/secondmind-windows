@@ -53,6 +53,13 @@ export function isApkAsset(name, version = '') {
   return String(name || '') === `secondmind-${String(version || '').replace(/^v/i, '')}.apk`;
 }
 
+/** Extrahiert aus dem GitHub-digest ("sha256:…") den reinen Hex-Wert (oder null). */
+function normalizeDigest(digest) {
+  const s = String(digest || '').trim();
+  if (!s) return null;
+  return s.toLowerCase().replace(/^sha256:/, '');
+}
+
 /** Neuestes Release von GitHub holen. Liefert Status + Asset-URLs. */
 export async function fetchLatest(which = platform) {
   const repo = REPOS[which];
@@ -63,7 +70,7 @@ export async function fetchLatest(which = platform) {
   if (!res.ok) throw new Error('GitHub nicht erreichbar (HTTP ' + res.status + ')');
   const rel = await res.json();
   const version = String(rel.tag_name || '').replace(/^v/i, '');
-  const assets = (rel.assets || []).map((a) => ({ name: a.name, url: a.browser_download_url }));
+  const assets = (rel.assets || []).map((a) => ({ name: a.name, url: a.browser_download_url, digest: normalizeDigest(a.digest) }));
   return {
     status: isNewer(version) ? 'update' : 'up-to-date',
     version,
@@ -127,13 +134,15 @@ export function openUpdateSheet(res) {
         let target;
         if (platform === 'android') {
           const apk = asset((a) => isApkAsset(a.name, res.version));
-          target = { url: apk?.url || null, version: res.version };
+          target = { url: apk?.url || null, digest: apk?.digest || null, version: res.version };
         } else {
           const setup = asset((a) => isSetupAsset(a.name));
           const portable = asset((a) => isPortableAsset(a.name, res.version));
           target = {
             setupUrl: setup?.url || null,
             portableUrl: portable?.url || null,
+            setupDigest: setup?.digest || null,
+            portableDigest: portable?.digest || null,
             version: res.version,
           };
         }
@@ -147,6 +156,9 @@ export function openUpdateSheet(res) {
         } else if (r?.error) {
           S.toast('Update fehlgeschlagen: ' + r.error, { type: 'error' });
         } else if (r?.ok) {
+          if (r?.unverified) {
+            S.toast('Hinweis: dieses Update wurde ohne kryptografische Prüfsumme installiert.', { type: 'error', duration: 7000 });
+          }
           if (r.fallback === 'browser') {
             S.toast('Der Installer konnte nicht geöffnet werden – die APK wurde im Browser geöffnet. Lade sie herunter und tippe auf die Datei, um zu installieren.', { type: 'error' });
           } else if (platform === 'android') {
