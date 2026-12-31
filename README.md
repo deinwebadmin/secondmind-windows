@@ -188,6 +188,16 @@ MIT
 
 ## Änderungen
 
+### 1.0.27
+- **Updater repariert & gehärtet**: Der Windows-Updater fand nach einer falschen Asset-Benennung im letzten Release keine Datei mehr; der Abgleich ist jetzt robust gegen Leerzeichen, Punkte und Bindestriche, und Update-Downloads werden künftig per SHA-256-Prüfsumme verifiziert, bevor sie installiert werden
+- **Schlüsselübernahme crash-sicher**: Bricht die App während der Schlüsselübergabe zwischen zwei Geräten ab, können keine Daten mehr unlesbar werden – ein internes Notfall-Journal führt die Übernahme beim nächsten Start zu Ende
+- **Pairing robuster**: Ein einzelner ungültiger Netzwerk-POST aus dem WLAN beendet die Schlüsselübergabe nicht mehr; secondmind wartet weiter auf die echte Übergabe
+- **Desktop-App gehärtet**: Der Renderer kann keine fremden Fenster oder Navigationen mehr öffnen, die App läuft als Einzelinstanz, setzt eine Content-Security-Policy und öffnet nur noch echte Google-Anmelde-URLs
+- **Import validiert**: Beim Daten-Import werden nur bekannte Einstellungen und gültige Datensätze übernommen; alles andere wird gezählt und gemeldet
+- **Android gehärtet**: Backups deaktiviert, die Datei-Bereitstellung auf den Cache eingeschränkt, Fehler werden protokolliert statt verschluckt, die OAuth-Anmeldung hat jetzt ein Timeout
+- **Schnellere Synchronisation**: Beim Abgleich werden nur noch tatsächlich geänderte Einträge neu verschlüsselt; Notizen speichern nach der Tipp-Pause statt bei jedem Tastenanschlag
+- **Aufgeräumt**: toter Code, ungenutzte Icon-/CSS-Regeln und doppelte Hilfsfunktionen entfernt; der Debug-Zugang ist nur noch mit `?debug` aktiv; Schreibfehler werden sichtbar gemeldet
+
 ### 1.0.26
 - **Anmeldung läuft nicht mehr direkt in die Schlüssel-Seite**: Wurde „Mit Google anmelden" gedrückt, ohne dass eine Client-ID hinterlegt war, sprang die App trotz des Fehlers weiter zur Seite „Schlüssel & Geräte" – als wäre alles gelungen. Jetzt bleibst du auf der Begrüßungsseite und siehst, was zu tun ist
 - **Client-ID direkt nachtragen**: Ohne Google Client-ID startet keine Anmeldung; es öffnet sich beim Klick ein Eingabefeld und die Anmeldung läuft nach dem Speichern automatisch weiter
