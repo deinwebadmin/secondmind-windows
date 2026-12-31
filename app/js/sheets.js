@@ -2,7 +2,7 @@
    Overlays: Bottom-Sheets, Bestätigungen, Menüs, Toasts, Erstell-Flows. */
 
 import * as db from './db.js';
-import { esc, ICON, haptic, fmtBytes, WEEKDAYS, WEEKDAYS_SHORT, TAG_COLORS, isoDate, parseISO, addMinutesToTime } from './util.js';
+import { esc, ICON, haptic, fmtBytes, uid, durLabel, WEEKDAYS, WEEKDAYS_SHORT, TAG_COLORS, isoDate, parseISO, addMinutesToTime } from './util.js';
 import { navigate } from './router.js';
 import * as gemini from './gemini.js';
 import * as repeat from './repeat.js';
@@ -682,7 +682,7 @@ export function openLinkSheet(recordId) {
         const full = /^https?:\/\//i.test(url) ? url : `https://${url}`;
         const title = sheet.querySelector('#lt').value.trim();
         const cur = [...(db.byId(recordId)?.links || [])];
-        cur.push({ id: uidShort(), url: full, title });
+        cur.push({ id: uid(), url: full, title });
         db.update(recordId, { links: cur });
         sheet.querySelector('#lu').value = '';
         sheet.querySelector('#lt').value = '';
@@ -697,8 +697,6 @@ export function openLinkSheet(recordId) {
 /* ---------------- Kalender: Punkte einplanen ---------------- */
 
 export const PLAN_DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240];
-
-const durLabel = (d) => (d < 60 ? `${d} Min` : `${String(d / 60).replace('.', ',')} Std`);
 
 const WHEEL_ROW = 40;                     // Pixel pro Wahlrad-Zeile
 
@@ -1186,5 +1184,3 @@ export function openPlanChooser(slot = null) {
     },
   });
 }
-
-const uidShort = () => Math.random().toString(36).slice(2, 10);

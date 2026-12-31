@@ -5,7 +5,7 @@ import * as db from './db.js';
 import * as S from './sheets.js';
 import { isExposed } from './gemini.js';
 import * as repeat from './repeat.js';
-import { esc, ICON, fmtRel, spring, rubberband, reducedMotion, haptic, fmtBytes, tagChip } from './util.js';
+import { esc, ICON, fmtRel, spring, rubberband, reducedMotion, haptic, fmtBytes, swallowNextClick, tagChip } from './util.js';
 import { navigate } from './router.js';
 
 /* ---------------- Styling-Helfer ---------------- */
@@ -434,10 +434,7 @@ function bindSwipe(container) {
     if (reducedMotion()) setX(0);
 
     // Klick nach dem Ziehen unterdrücken
-    if (moved) {
-      const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
-      content.addEventListener('click', swallow, { capture: true, once: true });
-    }
+    if (moved) swallowNextClick(content);
 
     if (dir !== 0) {
       haptic(10);
@@ -560,10 +557,7 @@ function bindRowDrag(container) {
     clearTimeout(timer); timer = null;
     if (pid === null || (e && e.pointerId !== pid)) return;
     pid = null;
-    if (moved) {                              // Klick nach dem Ziehen unterdrücken
-      const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
-      container.addEventListener('click', swallow, { capture: true, once: true });
-    }
+    if (moved) swallowNextClick(container);   // Klick nach dem Ziehen unterdrücken
     if (!active) { moved = false; return; }
     active = false;
     dragEl.classList.remove('row-lift');

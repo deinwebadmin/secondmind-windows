@@ -4,7 +4,7 @@
 import * as db from './db.js';
 import * as S from './sheets.js';
 import * as sync from './sync.js';
-import { esc, ICON, fmtRel, fmtDate, yearOf, download, fmtBytes, haptic, APP_VERSION, tagChip, mondayOfWeek, addDays, weekLabel, isoWeek, isoDate, WEEKDAYS_SHORT } from './util.js';
+import { esc, ICON, fmtRel, fmtDate, yearOf, download, fmtBytes, haptic, APP_VERSION, debounce, uid, durLabel, swallowNextClick, tagChip, mondayOfWeek, addDays, weekLabel, isoWeek, isoDate, WEEKDAYS_SHORT } from './util.js';
 import { cardSwipeHtml, itemRowHtml, noteCardHtml, listCardHtml, cardStyle, bindSwipes, toggleItem, pruneEmptyItems } from './parts.js';
 import { navigate } from './router.js';
 import { platform } from './bridge.js';
@@ -124,11 +124,15 @@ function bindNoteEditor(noteId) {
 
   const saveTitle = () => { if (db.byId(noteId)) db.update(noteId, { title: title.value }); };
   const saveText = () => { if (db.byId(noteId)) db.update(noteId, { text: text.value }); };
+  // Debounce: nicht pro Tastenanschlag (AES-256-GCM + IndexedDB-Write) speichern,
+  // sondern erst nach kurzer Pause; bei blur sofort und zuverlässig.
+  const saveTitleD = debounce(saveTitle, 400);
+  const saveTextD = debounce(saveText, 400);
 
-  title.addEventListener('input', saveTitle);
-  title.addEventListener('blur', saveTitle);
-  text.addEventListener('input', saveText);
-  text.addEventListener('blur', saveText);
+  title.addEventListener('input', saveTitleD);
+  title.addEventListener('blur', () => { saveTitleD.cancel(); saveTitle(); });
+  text.addEventListener('input', saveTextD);
+  text.addEventListener('blur', () => { saveTextD.cancel(); saveText(); });
 
   const picker = document.getElementById('filePicker');
   picker.addEventListener('change', async () => {
@@ -137,7 +141,7 @@ function bindNoteEditor(noteId) {
     const files = [...picker.files];
     const refs = [...(note.files || [])];
     for (const f of files) {
-      const fid = 'f-' + Math.random().toString(36).slice(2, 11);
+      const fid = 'f-' + uid();
       refs.push({ id: fid, name: f.name, type: f.type, size: f.size, driveId: null, state: 'local' });
       await db.putBlob(fid, f);
     }
@@ -486,7 +490,7 @@ function traySide(all, side) {
       ${items.map((it) => {
         const d = Number(it.plan.dur) || 60;
         const c = it.color && it.color !== 'neutral' ? ` c-${it.color}` : '';
-        const label = d < 60 ? `${d} Min` : `${String(d / 60).replace('.', ',')} Std`;
+        const label = durLabel(d);
         return `<button class="tray-item${c}" data-id="${it.id}" data-dur="${d}" title="${esc(it.text || 'Ohne Text')}">
           <span class="ti-dur">${label}</span>
           <span class="ti-text">${esc(it.text || 'Ohne Text')}</span>
@@ -796,8 +800,7 @@ function bindCalDrag(v) {
       trayHigh?.classList.remove('drop-target');
       trayHigh = null;
       // Klick nach dem Ziehen unterdrücken
-      const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
-      entry.addEventListener('click', swallow, { capture: true, once: true });
+      swallowNextClick(entry);
 
       const date = curCol?.date || item.plan?.date;
       const time = fmtHM(Math.round(newTop / HOUR_H * 60));
@@ -1087,23 +1090,25 @@ function bindSettings() {
     if (!f) return;
     try {
       const data = JSON.parse(await f.text());
-      const recs = Array.isArray(data) ? data : data.records;
-      if (!Array.isArray(recs)) throw new Error('Unbekanntes Format');
+      const raw = Array.isArray(data) ? data : data.records;
+      if (!Array.isArray(raw)) throw new Error('Unbekanntes Format');
 
-      // Einstellungen (inkl. Client-ID) übernehmen – praktisch für ein neues Gerät
-      let nSettings = 0;
+      // Einstellungen (inkl. Client-ID) validiert übernehmen – praktisch für ein neues Gerät
+      const ns = db.importSettings(!Array.isArray(data) ? data.settings : null);
       if (!Array.isArray(data) && data.settings && typeof data.settings === 'object') {
-        for (const [k, v] of Object.entries(data.settings)) {
-          if (v === undefined) continue;
-          db.setSetting(k, v);
-          nSettings++;
-        }
-        if (data.settings.theme) applyTheme(data.settings.theme);
-        if (data.settings.syncInterval) sync.startSync();
+        if (ns.applied && data.settings.theme) applyTheme(data.settings.theme);
+        if (ns.applied && data.settings.syncInterval) sync.startSync();
       }
 
+      // Nur gültige Sätze übernehmen; der Rest wird übersprungen und gemeldet.
+      const recs = raw.filter((r) => db.isImportableRecord(r));
+      const skipped = raw.length - recs.length;
       db.mergeRecords(recs.map((r) => ({ ...r, updatedAt: r.updatedAt || Date.now(), dirty: 1 })));
-      S.toast(`${recs.length} Datensätze importiert${nSettings ? `, ${nSettings} Einstellungen` : ''}`);
+
+      const teile = [`${recs.length} Datensätze importiert`];
+      if (skipped) teile.push(`${skipped} übersprungen (ungültig)`);
+      if (ns.applied) teile.push(`${ns.applied} Einstellungen`);
+      S.toast(teile.join(', '));
       sync.syncNow();
     } catch (err) {
       S.toast('Import fehlgeschlagen: ' + err.message, { type: 'error' });

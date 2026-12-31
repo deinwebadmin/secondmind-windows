@@ -288,6 +288,45 @@ function applySettingsRecord(rec) {
   }
 }
 
+/* ---------------- Import-Validierung ---------------- */
+
+function typeOk(def, v) {
+  if (typeof def === 'number') return typeof v === 'number';
+  if (typeof def === 'boolean') return typeof v === 'boolean';
+  if (typeof def === 'string') return typeof v === 'string';
+  if (Array.isArray(def)) return Array.isArray(v);
+  return false;
+}
+
+/**
+ * Einstellungen beim Import validiert übernehmen: nur bekannte Schlüssel
+ * (Whitelist über die App-Defaults) mit passendem Typ. Fremde Schlüssel und
+ * falsche Typen werden übersprungen und mitgezählt.
+ * @returns {{applied:number, skipped:number}}
+ */
+export function importSettings(map) {
+  let applied = 0, skipped = 0;
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return { applied, skipped };
+  for (const [k, v] of Object.entries(map)) {
+    if (v === undefined || v === null) { skipped++; continue; }
+    if (!(k in DEFAULT_SETTINGS)) { skipped++; continue; }
+    if (!typeOk(DEFAULT_SETTINGS[k], v)) { skipped++; continue; }
+    setSetting(k, v);
+    applied++;
+  }
+  return { applied, skipped };
+}
+
+const VALID_KINDS = new Set(['note', 'list', 'item', 'settings']);
+
+/** Prüft, ob ein Datensatz aus einer Import-Datei die Mindestanforderungen erfüllt. */
+export function isImportableRecord(r) {
+  return !!(r && typeof r === 'object'
+    && typeof r.id === 'string' && r.id.length > 0
+    && VALID_KINDS.has(r.kind)
+    && (r.updatedAt === undefined || typeof r.updatedAt === 'number'));
+}
+
 /* ---------------- KV (Sonstiges: Sync-Token, Drive-IDs) ---------------- */
 
 export async function kvGet(k, fallback = null) {
@@ -623,6 +662,7 @@ export async function adoptKey(newKeyB64) {
 /** Datensätze aus Drive einspielen – LWW-Merge nach updatedAt. */
 export function mergeRecords(incoming) {
   let changed = false;
+  const changedRecs = new Map();           // id -> Satz (nur die geänderten werden neu geschrieben)
   const hadSettings = state.records.has(SETTINGS_ID);
   const settingsBefore = state.records.get(SETTINGS_ID)?.updatedAt || 0;
   for (const r of incoming) {
@@ -632,17 +672,18 @@ export function mergeRecords(incoming) {
       const rec = { ...defaultsFor(r.kind), ...r, dirty: 0 };
       state.records.set(rec.id, rec);
       state.sealed.delete(rec.id);                // jetzt lesbar -> nicht mehr versiegelt
+      changedRecs.set(rec.id, rec);
       changed = true;
       continue;
     }
     if (r.updatedAt > local.updatedAt) {
       Object.assign(local, r, { dirty: 0 });
+      changedRecs.set(local.id, local);
       changed = true;
     }
   }
   if (changed) {
-    const all = [...state.records.values()];
-    writeAllRecords(all).catch((e) => console.error('merge', e));
+    writeAllRecords([...changedRecs.values()]).catch((e) => console.error('merge', e));
     // Einstellungen aus dem Drive übernehmen (neueres Gerät gewinnt;
     // beim Einspielen in eine frische Datenbank immer)
     const srec = state.records.get(SETTINGS_ID);

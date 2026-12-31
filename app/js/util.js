@@ -224,6 +224,18 @@ export function fmtBytes(n) {
   return `${v.toFixed(v < 10 && i > 0 ? 1 : 0)} ${u[i]}`;
 }
 
+/** Dauer in Minuten als "15 Min" bzw. "1,5 Std". */
+export const durLabel = (d) => {
+  const n = Number(d) || 0;
+  return n < 60 ? `${n} Min` : `${String(n / 60).replace('.', ',')} Std`;
+};
+
+/** Unterdrückt den nächsten Klick auf einem Element (nach einer Zieh-Geste). */
+export function swallowNextClick(el) {
+  const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+  el.addEventListener('click', swallow, { capture: true, once: true });
+}
+
 export function download(name, text, type = 'application/json') {
   const blob = new Blob([text], { type });
   const a = document.createElement('a');

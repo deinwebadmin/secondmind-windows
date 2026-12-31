@@ -68,6 +68,16 @@ function freshIv() {
   return iv;
 }
 
+/** PBKDF2-HMAC-SHA-256 -> 256 Bit Schlüsselmaterial (für .smkey-Passwort). */
+async function derivePwKey(password, salt, iterations) {
+  const material = await subtle.importKey('raw', textEnc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await subtle.deriveBits(
+    { name: 'PBKDF2', salt, iterations: Math.max(1, Number(iterations) || PBKDF2_ITER), hash: 'SHA-256' },
+    material, 256,
+  );
+  return new Uint8Array(bits);
+}
+
 /** AAD = id|type|version (D.1): schützt gegen das Tauschen ganzer Sätze. */
 function aadFor(id, type, version = `${FORMAT}:${KEY_ID}`) {
   return textEnc.encode(`${id}|${type}|${version}`);
@@ -380,15 +390,12 @@ export async function makeKeyFile(password = '') {
   }
   const salt = globalThis.crypto.getRandomValues(new Uint8Array(16));
   const iv = freshIv();
-  const material = await subtle.importKey('raw', textEnc.encode(password), 'PBKDF2', false, ['deriveBits']);
-  const bits = await subtle.deriveBits(
-    { name: 'PBKDF2', salt, iterations: PBKDF2_ITER, hash: 'SHA-256' }, material, 256,
-  );
-  const pwKey = await aesKey(new Uint8Array(bits));
+  let bits = await derivePwKey(password, salt, PBKDF2_ITER);
+  const pwKey = await aesKey(bits);
   const ct = await subtle.encrypt(
     { name: 'AES-GCM', iv, additionalData: textEnc.encode('secondmind-smkey') }, pwKey, unb64(key),
   );
-  zero(new Uint8Array(bits));
+  zero(bits);
   return {
     app: 'secondmind', format: FORMAT, kind: 'key', keyId: KEY_ID, createdAt: Date.now(),
     kdf: { name: 'PBKDF2-SHA256', iter: PBKDF2_ITER, salt: b64(salt) },
@@ -402,16 +409,13 @@ export async function readKeyFile(obj, password = '') {
   if (obj.kdf) {
     if (!password) throw new Error('Passwort erforderlich');
     const salt = unb64(obj.kdf.salt);
-    const material = await subtle.importKey('raw', textEnc.encode(password), 'PBKDF2', false, ['deriveBits']);
-    const bits = await subtle.deriveBits(
-      { name: 'PBKDF2', salt, iterations: obj.kdf.iter || PBKDF2_ITER, hash: 'SHA-256' }, material, 256,
-    );
-    const pwKey = await aesKey(new Uint8Array(bits));
+    let bits = await derivePwKey(password, salt, obj.kdf.iter || PBKDF2_ITER);
+    const pwKey = await aesKey(bits);
     const pt = await subtle.decrypt(
       { name: 'AES-GCM', iv: unb64(obj.iv), additionalData: textEnc.encode('secondmind-smkey') },
       pwKey, unb64(obj.ct),
     );
-    zero(new Uint8Array(bits));
+    zero(bits);
     return b64(new Uint8Array(pt));
   }
   if (typeof obj.key !== 'string') throw new Error('Unvollständige Schlüsseldatei');
