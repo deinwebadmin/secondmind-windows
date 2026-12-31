@@ -52,6 +52,14 @@ export function emit(evt, payload) {
   if (set) for (const cb of [...set]) { try { cb(payload); } catch (e) { console.error(e); } }
 }
 
+/** Einheitlicher Fehlerpfad für fehlgeschlagene IndexedDB-Schreibvorgänge:
+    lokale Meldung + Event, damit die Oberfläche einen Hinweis zeigen kann
+    (statt Schreibfehler still zu verschlucken). */
+function storageError(e) {
+  console.error('speichern fehlgeschlagen', e);
+  emit('storageError', e);
+}
+
 /* ---------------- IndexedDB ---------------- */
 
 let _db = null;
@@ -238,7 +246,7 @@ export const setSetting = (k, v) => {
     return;
   }
   const at = now();
-  Promise.all([putKv('settings', { ...state.settings }), putKv('settingsAt', at)]).catch(() => {});
+  Promise.all([putKv('settings', { ...state.settings }), putKv('settingsAt', at)]).catch(storageError);
   putSettingsRecord(at);          // wandert über den Sync ins Drive
   emit('settings', { key: k, value: v });
 };
@@ -281,7 +289,7 @@ function applySettingsRecord(rec) {
   // Lokal unlesbare Einstellungen nicht überschreiben (siehe setSetting):
   // der versiegelte kv-Satz ist die einzige Kopie mit den alten Werten.
   if (!state.settingsSealed) {
-    Promise.all([putKv('settings', { ...next }), putKv('settingsAt', at)]).catch(() => {});
+    Promise.all([putKv('settings', { ...next }), putKv('settingsAt', at)]).catch(storageError);
   }
   for (const k of new Set([...Object.keys(before), ...Object.keys(next)])) {
     if (before[k] !== next[k]) emit('settings', { key: k, value: next[k] });
@@ -343,7 +351,7 @@ export function kvSet(k, v) {
   return putKv(k, v).catch((e) => console.warn('kvSet', e));
 }
 export function kvDel(k) {
-  return tx('kv', 'readwrite', (s) => s.delete(k)).catch(() => {});
+  return tx('kv', 'readwrite', (s) => s.delete(k)).catch(storageError);
 }
 
 /* ---------------- Schreiben ---------------- */
@@ -421,7 +429,7 @@ export function softDelete(id) {
 export function purge(id) {
   state.records.delete(id);
   state.sealed.delete(id);
-  tx('records', 'readwrite', (s) => s.delete(id)).catch(() => {});
+  tx('records', 'readwrite', (s) => s.delete(id)).catch(storageError);
   notifyChange();
 }
 
@@ -472,7 +480,7 @@ export async function getBlob(id) {
   return r.blob || null;
 }
 export function delBlob(id) {
-  return tx('blobs', 'readwrite', (s) => s.delete(id)).catch(() => {});
+  return tx('blobs', 'readwrite', (s) => s.delete(id)).catch(storageError);
 }
 
 /** Eine Menge Datensätze wegschreiben (Klartext im Speicher -> Envelope). */
@@ -500,7 +508,7 @@ export function keepSealed(envelopes) {
     added++;
   }
   if (toWrite.length) {
-    tx('records', 'readwrite', (s) => { for (const e of toWrite) s.put(e); }).catch(() => {});
+    tx('records', 'readwrite', (s) => { for (const e of toWrite) s.put(e); }).catch(storageError);
   }
   return added;
 }
@@ -563,7 +571,7 @@ async function readJournalRaw() {
   try { return JSON.parse(e.v); } catch { return null; }
 }
 async function delJournalRaw() {
-  await tx('kv', 'readwrite', (s) => s.delete(JOURNAL_KEY)).catch(() => {});
+  await tx('kv', 'readwrite', (s) => s.delete(JOURNAL_KEY)).catch(storageError);
 }
 
 /**
@@ -693,19 +701,13 @@ export function mergeRecords(incoming) {
   return changed;
 }
 
-/** Aktueller, noch nicht hochgeladener Datensatz-Bestand. */
-export const dirtyRecords = () => [...state.records.values()].filter((r) => r.dirty);
+/** Gibt es noch nicht hochgeladene Datensätze? */
 export const hasDirty = () => [...state.records.values()].some((r) => r.dirty);
-
-export function clearAllDirty() {
-  for (const r of state.records.values()) r.dirty = 0;
-  writeAllRecords([...state.records.values()]).catch(() => {});
-}
 
 /** Alle lokalen Daten löschen. */
 export async function wipeEverything() {
   for (const st of ['records', 'blobs', 'kv']) {
-    await tx(st, 'readwrite', (s) => s.clear()).catch(() => {});
+    await tx(st, 'readwrite', (s) => s.clear()).catch(storageError);
   }
   state.records.clear();
   state.sealed.clear();

@@ -5,7 +5,7 @@ import * as db from './db.js';
 import * as S from './sheets.js';
 import { isExposed } from './gemini.js';
 import * as repeat from './repeat.js';
-import { esc, ICON, fmtRel, spring, rubberband, reducedMotion, haptic, fmtBytes, swallowNextClick, tagChip } from './util.js';
+import { esc, ICON, fmtRel, spring, rubberband, reducedMotion, haptic, swallowNextClick, tagChip } from './util.js';
 import { navigate } from './router.js';
 
 /* ---------------- Styling-Helfer ---------------- */
@@ -101,7 +101,7 @@ export function repeatRowHtml(it) {
     <div class="swipe row-swipe" data-swipe data-mode="repeat" data-id="${it.id}">
       <div class="swipe-bg">
         <div class="swipe-act left">${ICON.trash}<span>Löschen</span></div>
-        <div class="swipe-act right">${paused ? '' : ''}<span>${paused ? 'Aktivieren' : 'Pausieren'}</span></div>
+        <div class="swipe-act right"><span>${paused ? 'Aktivieren' : 'Pausieren'}</span></div>
       </div>
       <div class="swipe-content">
         <div class="${cls}" data-id="${it.id}">
@@ -315,23 +315,6 @@ export function parentGroupHtml(parent, children, { list, history = false, conte
         <button class="add-sub" data-act="add-sub" data-id="${parent.id}">
           <span class="plus">＋</span> Unterpunkt
         </button>`}
-    </div>`;
-}
-
-/** Einzelner Punkt (ohne Kinder) als eigene Swipe-Einheit. */
-export function standaloneItemHtml(item, { list, history = false } = {}) {
-  const ra = itemRightAction(list);
-  return `
-    <div class="swipe" data-swipe data-id="${item.id}">
-      <div class="swipe-bg">
-        <div class="swipe-act left">${ICON.trash}<span>Löschen</span></div>
-        <div class="swipe-act right ${ra.cls}">${ra.icon}<span>${ra.label}</span></div>
-      </div>
-      <div class="swipe-content">
-        <div class="group" style="margin-bottom:0">
-          ${itemRowHtml(item, { history, list })}
-        </div>
-      </div>
     </div>`;
 }
 

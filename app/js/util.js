@@ -9,16 +9,11 @@ export const now = () => Date.now();
 /** App-Version (mit package.json / build.gradle abgleichen) */
 export const APP_VERSION = '1.0.26';
 
-export const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
-
 export function esc(s) {
   return String(s ?? '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
-
-/** Attribut-Objekt -> Klassen-String */
-export const cls = (...a) => a.filter(Boolean).join(' ');
 
 export function debounce(fn, ms) {
   let t;
@@ -152,11 +147,6 @@ export function spring({ from, to, velocity = 0, response = 0.4, damping = 1.0, 
 export const rubberband = (overshoot, dimension, constant = 0.55) =>
   (overshoot * dimension * constant) / (dimension + constant * Math.abs(overshoot));
 
-/** Momentum-Projektion beim Loslassen (exponentieller Auslauf) */
-export function project(velocity, decelerationRate = 0.998) {
-  return (velocity / 1000) * decelerationRate / (1 - decelerationRate);
-}
-
 export function haptic(ms = 8) {
   try { if (navigator.vibrate) navigator.vibrate(ms); } catch { /* egal */ }
 }
@@ -169,33 +159,17 @@ const sv = (p, extra = '') =>
 export const ICON = {
   back: sv('<path d="M15 5l-7 7 7 7"/>'),
   check: sv('<path d="M5 12.5l4.5 4.5L19 7"/>'),
-  plus: sv('<path d="M12 5v14M5 12h14"/>'),
   trash: sv('<path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l1 12a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1l1-12"/>'),
   archive: sv('<path d="M4 8.5h16V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8.5ZM3 4.5h18v4H3v-4Zm6.5 8h5"/>'),
   memory: sv('<path d="M12 4.5c-3.6 0-6 2.3-6 5.2 0 1.7.8 3 1.9 3.9-.4 1.1-1.9 1.9-1.9 3.6 0 2.9 2.5 5.3 6 5.3s6-2.4 6-5.3c0-1.7-1.5-2.5-1.9-3.6 1.1-.9 1.9-2.2 1.9-3.9 0-2.9-2.4-5.2-6-5.2Z"/>'),
-  pin: sv('<path d="M9 4h6l-1 6 3.5 3.5H6.5L10 10 9 4Zm3 9.5V20"/>'),
   /* Gemini-Sparkle (4-Zacken-Stern im Google-Gradient) */
   gemini: `<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="geminiGrad" x1="4" y1="3" x2="20" y2="21" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4285F4"/><stop offset=".5" stop-color="#9B72CB"/><stop offset="1" stop-color="#D96570"/></linearGradient></defs><path fill="url(#geminiGrad)" d="M12 2c.5 5.8 4.2 9.5 10 10-5.8.5-9.5 4.2-10 10-.5-5.8-4.2-9.5-10-10 5.8-.5 9.5-4.2 10-10Z"/></svg>`,
-  link: sv('<path d="M10 13.5a4 4 0 0 0 5.7.3l2.6-2.6a4 4 0 0 0-5.7-5.7L11 7.2M14 10.5a4 4 0 0 0-5.7-.3l-2.6 2.6a4 4 0 0 0 5.7 5.7L13 16.8"/>'),
   clip: sv('<path d="M20.2 11.3l-8 8a4.6 4.6 0 0 1-6.5-6.5l8.4-8.4a3.1 3.1 0 1 1 4.4 4.4l-8.4 8.4a1.6 1.6 0 0 1-2.2-2.2l7.6-7.6"/>'),
-  image: sv('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4.5L14 17m1.5-2L18 14.5"/>'),
-  doc: sv('<path d="M13 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V9m-6.5-5.5L17 9m-6.5-5.5V9H17"/>'),
-  more: sv('<circle cx="5.5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor"/>'),
   grip: sv('<circle cx="9" cy="6" r="1.5" fill="currentColor"/><circle cx="15" cy="6" r="1.5" fill="currentColor"/><circle cx="9" cy="12" r="1.5" fill="currentColor"/><circle cx="15" cy="12" r="1.5" fill="currentColor"/><circle cx="9" cy="18" r="1.5" fill="currentColor"/><circle cx="15" cy="18" r="1.5" fill="currentColor"/>'),
-  close: sv('<path d="M6 6l12 12M18 6L6 18"/>'),
-  note: sv('<path d="M5.5 5.5A1.5 1.5 0 0 1 7 4h7.5L19 8.5V18a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 18V5.5ZM14 4v5h5"/>'),
-  list: sv('<path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>'),
-  sync: sv('<path d="M20 12a8 8 0 0 1-13.7 5.6M4 12a8 8 0 0 1 13.7-5.6M4 6.5V12h5.5M20 17.5V12h-5.5"/>'),
-  cloud: sv('<path d="M7.5 18.5a4.5 4.5 0 0 1-.4-9 6 6 0 0 1 11.4 1.6A3.9 3.9 0 0 1 18 18.5H7.5Z"/>'),
-  offline: sv('<path d="M3 3l18 18M7.5 18.5a4.5 4.5 0 0 1-.4-9 6 6 0 0 1 8.6-3.2M18.6 10.7A3.9 3.9 0 0 1 18 18.5h-4"/>'),
   calendar: sv('<rect x="4" y="5.5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>'),
   palette: sv('<path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-1 2-1.8 0-1.5-1.5-1.7-1.5-3 0-1 .8-1.7 1.9-1.7H16a4.5 4.5 0 0 0 4.5-4.5C20.5 6.3 16.7 3.5 12 3.5Z"/><circle cx="7.5" cy="11" r="1.1" fill="currentColor"/><circle cx="10.5" cy="7.5" r="1.1" fill="currentColor"/><circle cx="15" cy="7.5" r="1.1" fill="currentColor"/>'),
   tag: sv('<path d="M4 11V5.5A1.5 1.5 0 0 1 5.5 4H11l8.5 8.5a1.7 1.7 0 0 1 0 2.4l-4.6 4.6a1.7 1.7 0 0 1-2.4 0L4 11Z"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/>'),
-  gear: sv('<circle cx="12" cy="12" r="3.2"/><path d="M19.2 13.3a7.6 7.6 0 0 0 0-2.6l1.8-1.3-1.9-3.3-2.1.8a7.6 7.6 0 0 0-2.6-1.5L14 3.2h-4l-.4 2.2a7.6 7.6 0 0 0-2.6 1.5l-2.1-.8-1.9 3.3 1.8 1.3a7.6 7.6 0 0 0 0 2.6l-1.8 1.3 1.9 3.3 2.1-.8a7.6 7.6 0 0 0 2.6 1.5l.4 2.2h4l.4-2.2a7.6 7.6 0 0 0 2.6-1.5l2.1.8 1.9-3.3-1.8-1.3Z" stroke-linejoin="round"/>'),
-  eye: sv('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>'),
   restore: sv('<path d="M4 10a8 8 0 1 1 .7 5M4 5v5h5"/>'),
-  share: sv('<path d="M12 15V4m0 0L8.5 7.5M12 4l3.5 3.5M5.5 12v6.5A1.5 1.5 0 0 0 7 20h10a1.5 1.5 0 0 0 1.5-1.5V12"/>'),
-  bolt: sv('<path d="M13.5 3 5.5 13.5h5L10 21l8-10.5h-5L13.5 3Z"/>'),
 };
 
 /* ---------------- Tags & Farben ---------------- */

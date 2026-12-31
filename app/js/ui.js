@@ -6,13 +6,13 @@ import * as S from './sheets.js';
 import * as sync from './sync.js';
 import * as gemini from './gemini.js';
 import * as repeat from './repeat.js';
-import { esc, ICON, fmtRel, haptic, WEEKDAYS, WEEKDAYS_SHORT, todayIndex, tagChip } from './util.js';
+import { esc, ICON, haptic, WEEKDAYS, todayIndex, tagChip } from './util.js';
 import {
   listCardHtml, noteCardHtml, parentGroupHtml, cardSwipeHtml, repeatRowHtml,
   bindSwipes, bindItemDrag, toggleItem, addParentItem, addChildItem, pruneEmptyItems, tplInfo, cardStyle,
 } from './parts.js';
 import {
-  renderNote, renderArchive, renderMemory, renderSettings, renderCalendar, emptyState, exportData, applyTheme, releasePreview,
+  renderNote, renderArchive, renderMemory, renderSettings, renderCalendar, emptyState, exportData, releasePreview,
   renderWelcome, renderKeyScreen, keyFlow,
 } from './views.js';
 import { navigate, parse } from './router.js';
@@ -23,7 +23,6 @@ let pendingFocus = null;
 let histOpen = true;
 
 export function setQuery(q) { query = q.trim(); render(); }
-export function getQuery() { return query; }
 
 /* ============================================================
    Render-Dispatch
@@ -508,12 +507,6 @@ function handleAction(act, id, el, e) {
       return;
 
     case 'create': S.openCreateMenu(); return;
-    case 'create-list': S.openTemplatePicker(); return;
-    case 'create-note': {
-      const n = db.create('note', {});
-      navigate(`#/notiz/${n.id}`);
-      return;
-    }
     case 'goto-settings': navigate('#/einstellungen'); return;
     case 'goto-keys': navigate('#/schluessel'); return;
     case 'filter-reset': homeDringend = false; homeNeuste = false; homeTag = null; renderHome(); return;

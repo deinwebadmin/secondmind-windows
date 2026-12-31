@@ -31,8 +31,6 @@ export function onRoute(cb) {
   cb(current || parse());
 }
 
-export function currentRoute() { return current; }
-
 window.addEventListener('hashchange', () => {
   current = parse();
   for (const cb of routes) cb(current);

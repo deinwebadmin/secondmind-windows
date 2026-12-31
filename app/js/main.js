@@ -4,7 +4,7 @@
 import * as db from './db.js';
 import * as sync from './sync.js';
 import * as S from './sheets.js';
-import { render, bindActions, setQuery, getQuery } from './ui.js';
+import { render, bindActions, setQuery } from './ui.js';
 import { applyTheme } from './views.js';
 import { pruneEmptyItems } from './parts.js';
 import { onRoute, start as startRouter, navigate } from './router.js';
@@ -18,6 +18,7 @@ import * as C from './crypto.js';
 /* ---------------- Rendering mit Fokus-Schutz ---------------- */
 
 let pendingRender = false;
+let closeDrawer = null;   // modulintern statt window-Global
 
 function safeRender() {
   const ae = document.activeElement;
@@ -79,7 +80,7 @@ function wireDrawer() {
   root.querySelectorAll('.drawer-nav a').forEach((a) => a.addEventListener('click', () => setTimeout(close, 10)));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !root.hidden) close(); });
 
-  window.__closeDrawer = close;
+  closeDrawer = close;
 }
 
 function updateDrawerStats() {
@@ -219,6 +220,15 @@ async function boot() {
     updateDrawerStats();
   });
 
+  // Speicherfehler: gedrosselte Meldung statt stillem Datenverlust
+  let lastStorageToast = 0;
+  db.on('storageError', () => {
+    const now = Date.now();
+    if (now - lastStorageToast < 30_000) return;
+    lastStorageToast = now;
+    S.toast('Speichern fehlgeschlagen – Speicherplatz prüfen', { type: 'error' });
+  });
+
   // Routen
   // A.1: frische Installation ohne Entscheidung -> Begrüßungsseite mit
   // zwei Buttons. D.6: neuer Schlüssel -> "Schlüssel sichern" anbieten.
@@ -227,7 +237,7 @@ async function boot() {
 
   onRoute((r) => {
     updateFab(r.name, r.params);
-    if (window.__closeDrawer && !document.getElementById('drawerRoot').hidden) window.__closeDrawer();
+    if (closeDrawer && !document.getElementById('drawerRoot').hidden) closeDrawer();
     render();
   });
   startRouter();
@@ -237,8 +247,10 @@ async function boot() {
     setTimeout(() => { try { pruneEmptyItems(); } catch (e) { console.warn(e); } }, 500);
   });
 
-  // Debug-/Entwickler-Schnittstelle
-  window.secondmind = { db, sync, sheets: S, render, update: U, gemini, repeat };
+  // Debug-/Entwickler-Schnittstelle – nur bei explizitem ?debug sichtbar
+  if (new URLSearchParams(location.search).has('debug')) {
+    window.secondmind = { db, sync, sheets: S, render, update: U, gemini, repeat };
+  }
 
   // Sync starten
   sync.startSync();

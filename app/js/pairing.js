@@ -23,8 +23,6 @@ import { download } from './util.js';
 const QRGEN = typeof qrcode !== 'undefined' ? qrcode : null;
 if (QRGEN?.stringToBytesFuncs?.['UTF-8']) QRGEN.stringToBytes = QRGEN.stringToBytesFuncs['UTF-8'];
 
-export const hasQrGenerator = () => !!QRGEN;
-
 export function qrDataUrl(text, cellSize = 5) {
   if (!QRGEN) throw new Error('QR-Generator nicht geladen');
   const qr = QRGEN(0, 'M');
@@ -235,9 +233,3 @@ export async function importKeyFile(file, password = '') {
 
 export const isLanReceiver = () => platform === 'windows';   // nur der Rechner bietet LAN an
 export const hasCamera = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-
-/** Empfohlene Aktion je Gerät („Gerät ohne Kamera zeigt"). */
-export function recommend() {
-  if (!C.hasKey()) return 'receive';
-  return hasCamera() ? 'give-scan' : 'give';
-}

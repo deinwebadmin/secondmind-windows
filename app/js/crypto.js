@@ -10,7 +10,7 @@
    Android: Keystore) über bridge.secureSet/secureGet – sie verlässt ein Gerät
    nur über Pairing oder die explizite .smkey-Sicherung, nie über Google. */
 
-import { secureGet, secureSet, secureDel } from './bridge.js';
+import { secureGet, secureSet } from './bridge.js';
 
 export const FORMAT = 'sm2';   // Datensatz-/Dateiformat v2 (Chiffretext-Envelope)
 export const KEY_ID = 1;       // Schlüsselversion (Rotation vorbereitet)
@@ -109,9 +109,6 @@ export const hasKey = () => !!dekBytes;
 /** true, wenn die DEK in diesem Start neu erzeugt wurde. */
 export const wasKeyCreated = () => keyCreated;
 
-/** Nur für Tests/Debug: Status ohne Seitenwirkung. */
-export const keyId = () => (dekBytes ? KEY_ID : 0);
-
 /**
  * Neue DEK annehmen (nach Pairing oder Import) und den Geräteumschlag neu
  * füllen. @returns die vorherige DEK (für den Re-Encode der lokalen Daten),
@@ -176,15 +173,6 @@ export async function stageKey(base64Key) {
 export async function commitKey() {
   if (!dekBytes) throw new Error('Kein Schlüssel aktiv');
   await secureSet(DEK_KEY, { k: b64(dekBytes), at: Date.now(), keyId: KEY_ID });
-}
-
-/** DEK löschen (nur im Klartext-Reset). */
-export function clearKey() {
-  dekBytes = null;
-  dekKey = null;
-  readyPromise = null;
-  keyCreated = false;
-  secureDel(DEK_KEY);
 }
 
 /** DEK als Base64 (~44 Zeichen) – Basis für QR, .smkey und Pairing. */
@@ -312,9 +300,6 @@ export async function openBytes(packed) {
   }
 }
 
-/** Ein Hüllenfeld (base64) als Byte-Array – für die JSON-Serialisierung. */
-export function b64ToBytes(str) { return unb64(str); }
-
 /* ---------------- Anhänge (Bytes) ---------------- */
 
 export async function encodeBytes(bytes) {
@@ -422,61 +407,3 @@ export async function readKeyFile(obj, password = '') {
   return obj.key;
 }
 
-/* ---------------- Selbsttest (Round-Trip, AAD-Tausch, Nonce) ---------------- */
-
-/**
- * Feste Testfälle aus dem Auftrag:
- * 1) Round-Trip, 2) AAD-Tausch-Attacke schlägt fehl, 3) Nonces nie gleich,
- * 4) falscher Schlüssel scheitert, 5) PBKDF2 liefert 256 Bit.
- */
-export async function selfTest() {
-  const res = { roundtrip: false, aadBlocked: false, nonceUnique: false, wrongKeyBlocked: false, pbkdf2: false };
-  if (!cryptoAvailable()) { res.fehler = 'kein WebCrypto'; return res; }
-
-  // 1) Round-Trip
-  const rec = { id: 't1', kind: 'note', updatedAt: 123, dirty: 1, title: 'Geheim', text: 'Hallo Welt', tags: ['a'] };
-  const env = await encodeRecord(rec);
-  const back = await decodeRecord(env);
-  res.roundtrip = back?.title === 'Geheim' && back.text === 'Hallo Welt' && back.updatedAt === 123 && back.kind === 'note';
-
-  // 2) AAD-Tausch: identischer Inhalt, aber fremde id -> muss scheitern
-  const swapped = { ...env, id: 't2' };
-  res.aadBlocked = (await decodeRecord(swapped)) === null;
-
-  // 3) Nonce-Eindeutigkeit über viele Verschlüsselungen
-  const ivs = new Set();
-  let unique = true;
-  for (let i = 0; i < 200; i++) {
-    const e = await encodeRecord({ id: `n${i}`, kind: 'item', updatedAt: i, dirty: 1, text: String(i) });
-    if (ivs.has(e.iv)) { unique = false; break; }
-    ivs.add(e.iv);
-  }
-  res.nonceUnique = unique;
-
-  // 4) Falscher Schlüssel darf nicht lesen
-  const wrong = dekBytes.slice();
-  wrong[0] ^= 0xff;
-  const foreignKey = await aesKey(wrong);
-  zero(wrong);
-  try {
-    const pt = await subtle.decrypt(
-      { name: 'AES-GCM', iv: unb64(env.iv), additionalData: aadFor(env.id, env.type, `sm2:${env.keyId}`) },
-      foreignKey, unb64(env.ct),
-    );
-    res.wrongKeyBlocked = pt.byteLength < 0;   // sollte nie erreicht werden
-  } catch {
-    res.wrongKeyBlocked = true;
-  }
-
-  // 5) PBKDF2 (310k) liefert 256 Bit
-  try {
-    const salt = globalThis.crypto.getRandomValues(new Uint8Array(16));
-    const m = await subtle.importKey('raw', textEnc.encode('passwort'), 'PBKDF2', false, ['deriveBits']);
-    const bits = await subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 20_000, hash: 'SHA-256' }, m, 256);
-    res.pbkdf2 = bits.byteLength === 32;         // 256 Bit
-    zero(new Uint8Array(bits));
-  } catch { res.pbkdf2 = false; }
-
-  res.ok = res.roundtrip && res.aadBlocked && res.nonceUnique && res.wrongKeyBlocked && res.pbkdf2;
-  return res;
-}

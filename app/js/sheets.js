@@ -2,7 +2,7 @@
    Overlays: Bottom-Sheets, Bestätigungen, Menüs, Toasts, Erstell-Flows. */
 
 import * as db from './db.js';
-import { esc, ICON, haptic, fmtBytes, uid, durLabel, WEEKDAYS, WEEKDAYS_SHORT, TAG_COLORS, isoDate, parseISO, addMinutesToTime } from './util.js';
+import { esc, haptic, uid, durLabel, WEEKDAYS, WEEKDAYS_SHORT, TAG_COLORS, isoDate, parseISO, addMinutesToTime } from './util.js';
 import { navigate } from './router.js';
 import * as gemini from './gemini.js';
 import * as repeat from './repeat.js';
@@ -79,8 +79,6 @@ export function closeSheet(immediate = false) {
   if (immediate) done();
   else setTimeout(done, 420);
 }
-
-export const sheetIsOpen = () => root().classList.contains('open');
 
 /* ---------------- Bestätigung ---------------- */
 

@@ -70,19 +70,6 @@ export async function initTokens() {
   return tokens;
 }
 
-/** Identität des verbundenen Kontos für die Einstellungs-Anzeige. */
-export function identity() {
-  if (!tokens?.refresh_token) return null;
-  return {
-    email: tokens.email || '',
-    name: tokens.name || '',
-    picture: tokens.picture || '',
-    sub: tokens.sub || '',
-  };
-}
-
-export const hasLoginHint = () => !!loginHint;
-
 function saveTokens(t) {
   tokens = t;
   return secureSet('tokens', t);

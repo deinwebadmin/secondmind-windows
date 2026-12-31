@@ -290,12 +290,6 @@ a { color: var(--accent); text-decoration: none; }
   text-transform: uppercase;
   color: var(--label-2);
 }
-.section-head .sh-action {
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--accent);
-}
-
 /* ---------- Karten ---------- */
 
 .card {
@@ -566,7 +560,6 @@ a { color: var(--accent); text-decoration: none; }
   white-space: nowrap;
 }
 
-.pin-flag { color: var(--orange); font-size: 13px; flex: none; }
 
 .tpl-badge {
   font-size: 11px;
@@ -633,7 +626,6 @@ a { color: var(--accent); text-decoration: none; }
   background: var(--fill);
   color: var(--label-2);
 }
-.chip.on { background: var(--accent); color: #fff; }
 
 /* Getaggte Chips mit eigener Farbe (helle Fläche + dunkle Schrift = in beiden Themes lesbar) */
 .chip.tag-c-blue   { background: #dcebff; color: #0b4fa8; }
@@ -1166,7 +1158,6 @@ body.item-dragging { user-select: none; -webkit-user-select: none; }
 .check svg { width: 14px; height: 14px; stroke: #fff; stroke-width: 3; fill: none; opacity: 0; transition: opacity 160ms ease; }
 .check.on { background: var(--label-2); border-color: var(--label-2); }
 .check.on svg { opacity: 1; }
-.check.on.green { background: var(--green); border-color: var(--green); }
 .check.hist { border-radius: 7px; background: var(--fill); border-color: transparent; }
 
 .item-body { flex: 1; min-width: 0; }
@@ -1226,12 +1217,6 @@ body.item-dragging { user-select: none; -webkit-user-select: none; }
   display: flex; align-items: center; gap: 7px;
   margin-left: auto; padding-left: 8px;
 }
-.item-color {
-  width: 11px; height: 11px; border-radius: 50%;
-  flex: none;
-}
-.item-linked { width: 15px; height: 15px; stroke: var(--icon, var(--label-3)); fill: none; stroke-width: 1.8; }
-
 /* Farbcodierung: färbt den ganzen Punkt bzw. Unterpunkt */
 .item.item-c-green  { background: rgba(52, 199, 89, .14); }
 .item.item-c-yellow { background: rgba(255, 204, 0, .18); }
@@ -1282,7 +1267,6 @@ body.item-dragging { user-select: none; -webkit-user-select: none; }
   border-radius: 3px;
   transition: width 460ms var(--spring);
 }
-.item.has-subs { padding-bottom: 14px; }
 
 .add-sub {
   display: flex; align-items: center; gap: 7px;
@@ -1444,7 +1428,6 @@ body.item-dragging { user-select: none; -webkit-user-select: none; }
 .row .r-label { flex: 1; font-size: 16.5px; }
 .row .r-value { color: var(--label-2); font-size: 16px; text-align: right; max-width: 55%;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row .r-sub { font-size: 13px; color: var(--label-2); margin-top: 2px; }
 .row.tappable:active { background: var(--fill); }
 .row .chev { color: var(--label-3); font-size: 17px; }
 .row.destructive .r-label { color: var(--red); }
@@ -1539,8 +1522,6 @@ select.text-in option {
 .btn:active { transform: scale(.965); background: var(--accent-press); }
 .btn.secondary { background: var(--fill); color: var(--accent); }
 .btn.secondary:active { background: var(--fill-2); }
-.btn.danger { background: var(--red); }
-.btn.ghost { background: none; color: var(--accent); }
 .btn[disabled] { opacity: .5; pointer-events: none; }
 .btn.small { padding: 9px 14px; font-size: 15px; width: auto; }
 
@@ -1730,26 +1711,6 @@ select.text-in option {
 .empty .e-ico { font-size: 46px; margin-bottom: 12px; opacity: .8; }
 .empty .e-title { font-size: 18px; font-weight: 700; color: var(--label); margin-bottom: 5px; }
 .empty .e-sub { font-size: 15px; line-height: 1.45; }
-
-.skeleton {
-  background: linear-gradient(90deg, var(--fill) 25%, var(--fill-2) 37%, var(--fill) 63%);
-  background-size: 400% 100%;
-  animation: shimmer 1.3s ease infinite;
-  border-radius: var(--r-lg);
-  height: 76px;
-  margin-bottom: 11px;
-}
-@keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
-
-.spinner {
-  width: 18px; height: 18px;
-  border: 2px solid var(--fill-2);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: spin .7s linear infinite;
-  display: inline-block;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
 
 /* Jahr-Trenner (Archiv / Memory) */
 .year-head {

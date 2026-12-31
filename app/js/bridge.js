@@ -14,8 +14,6 @@ export const platform =
     : null) ||
   'web';
 
-export const isNative = platform !== 'web';
-
 /* ---------------- Capacitor-Plugin (lazy) ---------------- */
 
 let _pluginPromise; // undefined = noch nicht versucht
@@ -124,15 +122,6 @@ export function parseRedirect(input) {
   }
 }
 
-/** Externe Links in der Standard-App öffnen. */
-export function openExternal(url) {
-  if (window.sm?.openExternal) { window.sm.openExternal(url); return; }
-  nativePlugin().then((p) => {
-    if (p?.openExternal) p.openExternal({ url });
-    else window.open(url, '_blank', 'noopener');
-  });
-}
-
 /**
  * Update installieren.
  * Windows (Electron): main.js lädt Setup/Portable und startet sie.
@@ -157,9 +146,6 @@ export async function applyUpdate(target) {
     return { error: e?.message || 'Update nicht möglich' };
   }
 }
-
-/** Kamera/Galerie: Datei-Eingabe ist plattformübergreifend identisch. */
-export const supportsFilePicker = true;
 
 /* ---------------- Pairing (Schlüsselübergabe) ---------------- */
 

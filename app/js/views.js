@@ -5,7 +5,7 @@ import * as db from './db.js';
 import * as S from './sheets.js';
 import * as sync from './sync.js';
 import { esc, ICON, fmtRel, fmtDate, yearOf, download, fmtBytes, haptic, APP_VERSION, debounce, uid, durLabel, swallowNextClick, tagChip, mondayOfWeek, addDays, weekLabel, isoWeek, isoDate, WEEKDAYS_SHORT } from './util.js';
-import { cardSwipeHtml, itemRowHtml, noteCardHtml, listCardHtml, cardStyle, bindSwipes, toggleItem, pruneEmptyItems } from './parts.js';
+import { cardSwipeHtml, noteCardHtml, listCardHtml, cardStyle, bindSwipes, toggleItem } from './parts.js';
 import { navigate } from './router.js';
 import { platform } from './bridge.js';
 import * as gemini from './gemini.js';
@@ -243,9 +243,7 @@ export function renderArchive() {
 }
 
 function archiveRow(it, mode, kids = []) {
-  const right = mode === 'memory'
-    ? `<div class="swipe-act right restore">${ICON.restore}<span>Zurück</span></div>`
-    : `<div class="swipe-act right restore">${ICON.restore}<span>Zurück</span></div>`;
+  const right = `<div class="swipe-act right restore">${ICON.restore}<span>Zurück</span></div>`;
   return `
     <div class="swipe" data-swipe data-id="${it.id}" data-mode="restore">
       <div class="swipe-bg">
@@ -1241,7 +1239,7 @@ export function renderKeyScreen() {
         <button class="btn secondary" data-act="k-lansend">Über Netzwerk senden</button>
       </div>
       <div id="kQr" class="qr-box"></div>
-      <div id="kSend" class="status-line hidden"></div>
+      <div id="kSend" class="status-line" hidden></div>
     </div>
 
     <div class="settings-group">
@@ -1256,7 +1254,7 @@ export function renderKeyScreen() {
         <button class="btn secondary" data-act="k-import">.smkey-Datei öffnen</button>
       </div>
       <div id="kQr2" class="qr-box"></div>
-      <div id="kPair" class="status-line hidden"></div>
+      <div id="kPair" class="status-line" hidden></div>
       <input type="file" id="smkeyPicker" accept=".smkey,application/json,.json" hidden>
     </div>
 
