@@ -117,6 +117,57 @@ export async function adoptKey(base64Key) {
   return previous;
 }
 
+/* ---------------- Journal & sicheres Umschalten (crash-sichere Übernahme) ----------------
+   Ablauf bei der Schlüsselübernahme: Journal anlegen -> mit der ALTEN DEK alles
+   lesen -> neue DEK NUR im Speicher aktivieren -> alles mit der NEUEN DEK neu
+   verschlüsseln -> ERST ZUM SCHLUSS den Geräteumschlag committen.
+   Bricht die App davor ab, bleibt der Plattform-Speicher auf der alten DEK und
+   das Journal erlaubt beim nächsten Start, die Übernahme zu Ende zu führen.
+   Im Journal stehen DEKs NIE im Klartext – jedes Feld ist ein AES-GCM-Envelope
+   gegen den jeweils anderen Schlüssel. */
+
+const ADOPT_AAD = 'secondmind-adopt';   // feste Zusatzdaten für die Journal-Hüllen
+
+/** Eine DEK (Base64) mit einer anderen DEK (Base64) als Schlüssel versiegeln. */
+export async function sealDekFor(dekB64, keyB64) {
+  const key = await aesKey(unb64(String(keyB64)));
+  const iv = freshIv();
+  const ct = await subtle.encrypt(
+    { name: 'AES-GCM', iv, additionalData: textEnc.encode(ADOPT_AAD) },
+    key, unb64(String(dekB64)),
+  );
+  return { iv: b64(iv), ct: b64(ct) };
+}
+
+/** Gegenstück: liefert die versiegelte DEK als Base64 (wirft bei fremdem Schlüssel). */
+export async function openDekSealed(env, keyB64) {
+  const pt = await subtle.decrypt(
+    { name: 'AES-GCM', iv: unb64(env.iv), additionalData: textEnc.encode(ADOPT_AAD) },
+    await aesKey(unb64(String(keyB64))),
+    unb64(env.ct),
+  );
+  return b64(new Uint8Array(pt));
+}
+
+/**
+ * Die DEK im Speicher auf den neuen Wert setzen, OHNE den Geräteumschlag zu
+ * committen. @returns die vorherige DEK (Base64) oder null.
+ */
+export async function stageKey(base64Key) {
+  const bytes = unb64(String(base64Key).trim());
+  if (bytes.length !== KEY_LEN) { zero(bytes); throw new Error('Schlüssel hat nicht 256 Bit'); }
+  const previous = dekBytes ? b64(dekBytes) : null;
+  dekBytes = bytes;
+  dekKey = await aesKey(dekBytes);
+  return previous;
+}
+
+/** Den Geräteumschlag auf die aktuell aktive DEK committen (persistiert). */
+export async function commitKey() {
+  if (!dekBytes) throw new Error('Kein Schlüssel aktiv');
+  await secureSet(DEK_KEY, { k: b64(dekBytes), at: Date.now(), keyId: KEY_ID });
+}
+
 /** DEK löschen (nur im Klartext-Reset). */
 export function clearKey() {
   dekBytes = null;

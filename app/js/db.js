@@ -12,6 +12,11 @@ const DB_VER = 1;
    (Theme, Kalender/Memory, OAuth-Client-ID, …) automatisch auf neue Geräte. */
 export const SETTINGS_ID = '__settings__';
 
+/* Roher kv-Eintrag für die crash-sichere Schlüsselübernahme. Wird bewusst
+   NICHT durch die DEK verschlüsselt (sonst wäre er beim Rettungsversuch selbst
+   unlesbar) – die DEK-Felder darin sind einzeln als AES-GCM-Envelope versiegelt. */
+const JOURNAL_KEY = '__adoptJournal__';
+
 const DEFAULT_SETTINGS = {
   confirmDelete: true,      // vor dem Löschen fragen
   memoryEnabled: true,      // Memory-Funktion an/aus
@@ -152,6 +157,9 @@ export async function loadAll() {
   // 1) Geräteschlüssel (DEK) laden – erst danach lässt sich lesen.
   //    Ohne WebCrypto bleibt der Klartext-Pfad (wird in den Einstellungen gemeldet).
   try { await C.init(); } catch (e) { console.error('Schlüssel nicht verfügbar', e); }
+
+  // 1b) Ggf. abgebrochene Schlüsselübernahme zu Ende führen (Journal vorhanden)
+  await recoverAdopt();
 
   // 2) Datensätze entschlüsseln (versiegelte liegen bleiben)
   await readRecordsIntoState();
@@ -505,17 +513,42 @@ export async function redecodeSealed() {
   return n;
 }
 
+/* ---------------- Journal (crash-sichere Schlüsselübernahme) ---------------- */
+
+async function writeJournalRaw(obj) {
+  await tx('kv', 'readwrite', (s) => s.put({ k: JOURNAL_KEY, v: JSON.stringify(obj) }));
+}
+async function readJournalRaw() {
+  const e = await tx('kv', 'readonly', (s) => s.get(JOURNAL_KEY));
+  if (!e || typeof e.v !== 'string') return null;
+  try { return JSON.parse(e.v); } catch { return null; }
+}
+async function delJournalRaw() {
+  await tx('kv', 'readwrite', (s) => s.delete(JOURNAL_KEY)).catch(() => {});
+}
+
 /**
- * Schlüsselübergabe (Pairing oder Import der .smkey-Datei):
- * erst mit dem alten Schlüssel alles lesen, dann umschalten und mit der
- * neuen DEK neu wegschreiben – so gehen lokale Änderungen nicht verloren.
- * @returns die vorherige DEK (Base64) oder null
+ * Liest ALLES mit dem aktuell aktiven (alten) Schlüssel als Klartext, aktiviert
+ * dann die neue DEK NUR im Speicher und schreibt alles neu verschlüsselt weg.
+ * Der Geräteumschlag wird ERST ZUM SCHLUSS committet – bricht die App davor ab,
+ * bleibt der alte Schlüssel im Plattform-Speicher und das Journal erlaubt die
+ * Fortsetzung beim nächsten Start. Was mit dem alten Schlüssel unlesbar ist
+ * (z. B. bereits neue Hüllen aus einem abgebrochenen Lauf), bleibt unangetastet
+ * und ist nach dem Commit mit dem neuen Schlüssel lesbar – dadurch ist der
+ * Ablauf auch bei partiell fortgeschrittener Migration idempotent.
  */
-export async function adoptKey(newKeyB64) {
-  // 1) Aktuell Lesbares in den Speicher holen (alter Schlüssel aktiv)
+async function reencodeAllWith(newKeyB64) {
+  const records = await reqAll('records');
+  const recPlain = [];
+  for (const raw of records) {
+    if (!C.isEncoded(raw)) { recPlain.push(raw); continue; }
+    const rec = await C.decodeRecord(raw);       // alter Schlüssel
+    if (rec) recPlain.push(rec);
+  }
   const kvPlain = [];
   for (const e of await reqAll('kv')) {
-    const v = await decodeKv(e);
+    if (e.k === JOURNAL_KEY) continue;
+    const v = await decodeKv(e);                 // alter Schlüssel
     if (v !== undefined) kvPlain.push([e.k, v]);
   }
   const blobPlan = [];
@@ -524,26 +557,63 @@ export async function adoptKey(newKeyB64) {
     try {
       if (b.ct) bytes = await C.decodeBytes(b);
       else if (b.blob) bytes = new Uint8Array(await b.blob.arrayBuffer());
-    } catch { /* unlesbar: liegen lassen */ }
+    } catch { /* unlesbar lassen */ }
     blobPlan.push({ id: b.id, at: b.at, type: b.type || '', bytes });
   }
 
-  // 2) Umschalten
-  const previous = await C.adoptKey(newKeyB64);
+  await C.stageKey(newKeyB64);                   // neue DEK im Speicher aktiv
 
-  // 3) Mit der neuen DEK neu wegschreiben
-  await writeAllRecords([...state.records.values()]);
+  const envs = [];
+  for (const r of recPlain) envs.push(await C.encodeRecord(r));
+  await putEnvelopes(envs);
   await putKvs(await Promise.all(kvPlain.map(([k, v]) => encodeKv(k, v))));
   for (const b of blobPlan) {
-    if (!b.bytes) continue;                       // unlesbarer Blob bleibt versiegelt
-    try {
-      const env = await C.encodeBytes(b.bytes);
-      await tx('blobs', 'readwrite', (s) => s.put({ id: b.id, at: b.at, type: b.type, ...env }));
-    } catch (e) { console.error('blob Re-Encode', e); }
+    if (!b.bytes) continue;
+    const env = await C.encodeBytes(b.bytes);
+    await tx('blobs', 'readwrite', (s) => s.put({ id: b.id, at: b.at, type: b.type, ...env }));
   }
 
-  // 4) Versiegelte Sätze mit dem neuen Schlüssel öffnen
+  await C.commitKey();                           // erst jetzt persistieren
+}
+
+/** Boot-Rettung: eine abgebrochene Übernahme zu Ende führen (Journal vorhanden). */
+async function recoverAdopt() {
+  const journal = await readJournalRaw();
+  if (!journal) return;
+  if (!C.hasKey()) { await delJournalRaw(); return; }
+  const cur = C.exportKey();
+  let newKey = null;
+  try { newKey = await C.openDekSealed(journal.sealedWithOld, cur); } catch { newKey = null; }
+  if (!newKey) { await delJournalRaw(); return; }   // bereits fertig oder nicht rettbar
+  await reencodeAllWith(newKey);
+  await delJournalRaw();
+}
+
+/**
+ * Schlüsselübergabe (Pairing oder Import der .smkey-Datei): crash-sicher über
+ * ein Journal. @returns die vorherige DEK (Base64) oder null.
+ */
+export async function adoptKey(newKeyB64) {
+  const target = String(newKeyB64 || '').trim();
+  if (!C.hasKey()) {
+    await C.adoptKey(target);                    // Erstschlüssel: nichts zu schützen
+    notifyChange();
+    return null;
+  }
+  const previous = C.exportKey();
+  if (previous === target) return previous;
+
+  const journal = {
+    // mit ALT öffnen -> neue DEK; mit NEU öffnen -> alte DEK (Reserve für künftige Reorderings)
+    sealedWithOld: await C.sealDekFor(target, previous),
+    sealedWithNew: await C.sealDekFor(previous, target),
+  };
+  await writeJournalRaw(journal);
+  // Wirft reencodeAllWith, bleibt das Journal liegen und der nächste Start
+  // führt die Übernahme zu Ende – kein Datenverlust.
+  await reencodeAllWith(target);
   await redecodeSealed();
+  await delJournalRaw();
   notifyChange();
   return previous;
 }
