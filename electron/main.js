@@ -65,7 +65,7 @@ function startServer() {
 
         // Statische Dateien
         let file = path.normalize(path.join(APP_DIR, decodeURIComponent(url.pathname)));
-        if (!file.startsWith(APP_DIR)) { res.writeHead(403).end('forbidden'); return; }
+        if (file !== APP_DIR && !file.startsWith(APP_DIR + path.sep)) { res.writeHead(403).end('forbidden'); return; }
         if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
         if (!fs.existsSync(file)) { res.writeHead(404).end('not found'); return; }
         res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream' });
@@ -104,6 +104,18 @@ function createWindow() {
   });
 
   mainWindow.loadURL(`http://127.0.0.1:${appPort}/index.html`);
+
+  // Renderer darf keine eigenen Fenster öffnen; http(s)-Links gehen an den
+  // System-Browser, alles andere wird verworfen.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(String(url || ''))) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  // Nur Navigationen auf den eigenen lokalen Server erlauben.
+  mainWindow.webContents.on('will-navigate', (e, url) => {
+    if (!String(url || '').startsWith(`http://127.0.0.1:${appPort}`)) e.preventDefault();
+  });
+
   mainWindow.on('closed', () => { mainWindow = null; });
 }
 
@@ -112,8 +124,13 @@ function createWindow() {
 ipcMain.handle('sm:open-auth', async (_e, authUrl, timeoutMs = 300000) => {
   if (!authUrl) return { error: 'keine URL' };
 
-  // Loopback-Redirect-URI ermitteln und in der Auth-URL einsetzen
-  const u = new URL(authUrl);
+  // Loopback-Redirect-URI ermitteln und in der Auth-URL einsetzen.
+  // Host-Whitelist: der Renderer darf nur die offizielle Google-Anmelde-URL
+  // im System-Browser öffnen.
+  let u;
+  try { u = new URL(authUrl); } catch { return { error: 'ungültige Anmelde-URL' }; }
+  if (u.host !== 'accounts.google.com') return { error: 'ungültige Anmelde-URL' };
+
   const state = u.searchParams.get('state') || '';
   u.searchParams.set('redirect_uri', `http://127.0.0.1:${appPort}`);
 
@@ -366,15 +383,28 @@ ipcMain.handle('sm:pair', async (_e, cmd) => {
 
 /* ---------------- Start ---------------- */
 
-app.whenReady().then(async () => {
-  app.setAppUserModelId('de.webadmin.secondmind');
-  await startServer();
-  createWindow();
-
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+// Nur eine Instanz: eine zweite startet nicht erneut, sondern fokussiert die erste.
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
   });
-});
+
+  app.whenReady().then(async () => {
+    app.setAppUserModelId('de.webadmin.secondmind');
+    await startServer();
+    createWindow();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  });
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
