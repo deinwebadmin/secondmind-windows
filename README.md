@@ -19,14 +19,28 @@ secondmind/
 ## Installation
 
 1. Aus dem Release herunterladen:
-   - [`secondmind-Setup-1.0.24.exe`](https://github.com/deinwebadmin/secondmind-windows/releases/download/v1.0.24/secondmind-Setup-1.0.24.exe) → Installation mit Startmenü-/Desktop-Verknüpfung, oder
-   - [`secondmind-1.0.24-portable.exe`](https://github.com/deinwebadmin/secondmind-windows/releases/download/v1.0.24/secondmind-1.0.24-portable.exe) → läuft ohne Installation.
+   - [`secondmind-Setup-1.0.28.exe`](https://github.com/deinwebadmin/secondmind-windows/releases/download/v1.0.28/secondmind-Setup-1.0.28.exe) → Installation mit Startmenü-/Desktop-Verknüpfung, oder
+   - [`secondmind-1.0.28-portable.exe`](https://github.com/deinwebadmin/secondmind-windows/releases/download/v1.0.28/secondmind-1.0.28-portable.exe) → läuft ohne Installation.
 2. App starten → oben rechts der Kreis zeigt den Sync-Status.
 3. Google Drive verknüpfen (siehe unten).
 
 > Die Builds sind nicht code-signiert: Windows SmartScreen kann beim ersten Start warnen
 > („Weitere Informationen“ → „Trotzdem ausführen“).
 > Ohne Google-Verbindung läuft die App vollständig lokal weiter.
+
+## Entwicklung: gemeinsamer `app/`-Ordner
+
+Die Web-App in `app/` ist in `secondmind-windows` und `secondmind-android` identisch
+(ausgenommen `app/js/cap/`, nur Android). **Änderungen immer in `secondmind-windows` machen**
+und danach ins Schwester-Repo spiegeln:
+
+```
+node scripts/sync-app.mjs ../secondmind-android           # kopieren
+node scripts/sync-app.mjs ../secondmind-android --check   # nur prüfen
+```
+
+Beim Release `APP_VERSION` (`app/js/util.js`), `package.json` und – für Android –
+`versionCode`/`versionName` in `android/app/build.gradle` gemeinsam hochzählen.
 
 ## Google Drive einrichten (einmalig)
 
@@ -188,7 +202,7 @@ MIT
 
 ## Änderungen
 
-### 1.0.27
+### 1.0.28
 - **Updater repariert & gehärtet**: Der Windows-Updater fand nach einer falschen Asset-Benennung im letzten Release keine Datei mehr; der Abgleich ist jetzt robust gegen Leerzeichen, Punkte und Bindestriche, und Update-Downloads werden künftig per SHA-256-Prüfsumme verifiziert, bevor sie installiert werden
 - **Schlüsselübernahme crash-sicher**: Bricht die App während der Schlüsselübergabe zwischen zwei Geräten ab, können keine Daten mehr unlesbar werden – ein internes Notfall-Journal führt die Übernahme beim nächsten Start zu Ende
 - **Pairing robuster**: Ein einzelner ungültiger Netzwerk-POST aus dem WLAN beendet die Schlüsselübergabe nicht mehr; secondmind wartet weiter auf die echte Übergabe
@@ -197,6 +211,9 @@ MIT
 - **Android gehärtet**: Backups deaktiviert, die Datei-Bereitstellung auf den Cache eingeschränkt, Fehler werden protokolliert statt verschluckt, die OAuth-Anmeldung hat jetzt ein Timeout
 - **Schnellere Synchronisation**: Beim Abgleich werden nur noch tatsächlich geänderte Einträge neu verschlüsselt; Notizen speichern nach der Tipp-Pause statt bei jedem Tastenanschlag
 - **Aufgeräumt**: toter Code, ungenutzte Icon-/CSS-Regeln und doppelte Hilfsfunktionen entfernt; der Debug-Zugang ist nur noch mit `?debug` aktiv; Schreibfehler werden sichtbar gemeldet
+- **Zuverlässige Release-Benennung**: Release-Dateien heißen jetzt durchgängig `secondmind-Setup-<version>.exe` und `secondmind-<version>-portable.exe`
+- **Releases per GitHub Actions**: neue Versionen werden automatisch über den Tag `v*` gebaut
+- **Signaturschlüssel aus dem Repo entfernt**: der Android-Keystore liegt jetzt außerhalb (`keystore.properties` bzw. Umgebungsvariablen) und ist nie eingecheckt
 
 ### 1.0.26
 - **Anmeldung läuft nicht mehr direkt in die Schlüssel-Seite**: Wurde „Mit Google anmelden" gedrückt, ohne dass eine Client-ID hinterlegt war, sprang die App trotz des Fehlers weiter zur Seite „Schlüssel & Geräte" – als wäre alles gelungen. Jetzt bleibst du auf der Begrüßungsseite und siehst, was zu tun ist

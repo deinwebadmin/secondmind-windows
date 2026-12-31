@@ -7,7 +7,7 @@ export const uid = () =>
 export const now = () => Date.now();
 
 /** App-Version (mit package.json / build.gradle abgleichen) */
-export const APP_VERSION = '1.0.27';
+export const APP_VERSION = '1.0.28';
 
 export function esc(s) {
   return String(s ?? '')
