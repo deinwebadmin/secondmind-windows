@@ -30,8 +30,8 @@ secondmind-windows/           secondmind-android/
   (ANDROID_HOME = $env:LOCALAPPDATA\Android\Sdk)
 - App-Spiegel: `robocopy "<win>\app" "<android>\app" /MIR /XD cap` (exit 0-7 = OK)
   DANACH SHA-256-Vergleich ALLER Dateien beider app/-Baeume (ohne js/cap/) - muss 100 % identisch sein
-- Scan: `node scripts/scan-asar.mjs <app.asar> <version>`
-       `powershell -File scripts/scan-apk.ps1 <versionName> <versionCode>`
+- Scan: `node scripts/scan-asar.mjs <app.asar> <version> [Label=marker,...]`
+       `powershell -File scripts/scan-apk.ps1 <versionName> <versionCode> [-Markers "Label=marker,..."]`
 
 ## Release-Routine (Reihenfolge zwingend)
 1. Version an DREI Stellen: app/js/util.js (APP_VERSION), windows package.json,
@@ -42,7 +42,7 @@ secondmind-windows/           secondmind-android/
 5. Assets unter KONVENTIONS-Namen hochladen:
    `secondmind-Setup-<v>.exe` | `secondmind-<v>-portable.exe` | `secondmind-<v>.apk`
 6. PFICHT-CHECK nach Release: GitHub-API Asset-Namen gegen update.js-Klassifikation
-   pruefen (NICHT nur HTTP 200!) + SHA-256-Prüfsummen im Release-Body dokumentieren
+   pruefen (NICHT nur HTTP 200!) + SHA-256-Pruefsummen ins Release (Abschnitt "Pruefsummen")
 
 ## Harte Regeln
 - app/ in beiden Repos byte-identisch (Ausnahme js/cap/) - vor jedem Commit pruefen

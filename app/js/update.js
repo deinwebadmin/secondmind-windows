@@ -123,7 +123,7 @@ export function openUpdateSheet(res) {
         ${notes ? `<span class="r-note" style="white-space:pre-wrap">${esc(notes)}</span>` : ''}
       </div>
       <div class="row" style="flex-direction:column;gap:10px;padding-top:6px">
-        <button class="btn" id="updNow">Jetzt aktualisieren</button>
+        <button class="btn primary" id="updNow">Jetzt aktualisieren</button>
         <button class="btn secondary" id="updLater">Später</button>
       </div>`,
     onMount(sheet, handle) {

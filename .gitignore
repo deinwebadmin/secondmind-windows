@@ -2,6 +2,7 @@ node_modules/
 dist/
 out/
 *.log
+scripts/*.log
 .DS_Store
 .vscode/
 .idea/

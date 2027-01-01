@@ -1,5 +1,6 @@
 /* secondmind – router.js
-   Minimaler Hash-Router: #/ , #/liste/<id> , #/notiz/<id> , #/archiv , #/memory , #/einstellungen */
+   Minimaler Hash-Router: #/ , #/liste/<id> , #/notiz/<id> , #/archiv , #/memory , #/einstellungen
+   Route 'suche' ist definiert, aber die App nutzt #/ + Such-State; nicht entfernen. */
 
 const routes = [];
 let current = null;

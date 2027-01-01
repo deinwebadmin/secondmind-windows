@@ -1522,6 +1522,7 @@ select.text-in option {
 .btn:active { transform: scale(.965); background: var(--accent-press); }
 .btn.secondary { background: var(--fill); color: var(--accent); }
 .btn.secondary:active { background: var(--fill-2); }
+.btn.primary { background: var(--accent); color: #fff; }
 .btn[disabled] { opacity: .5; pointer-events: none; }
 .btn.small { padding: 9px 14px; font-size: 15px; width: auto; }
 
