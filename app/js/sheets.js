@@ -2,7 +2,7 @@
    Overlays: Bottom-Sheets, Bestätigungen, Menüs, Toasts, Erstell-Flows. */
 
 import * as db from './db.js';
-import { esc, haptic, uid, durLabel, WEEKDAYS, WEEKDAYS_SHORT, TAG_COLORS, isoDate, parseISO, addMinutesToTime } from './util.js';
+import { esc, haptic, uid, durLabel, fmtDay, WEEKDAYS, WEEKDAYS_SHORT, TAG_COLORS, isoDate, parseISO, addMinutesToTime } from './util.js';
 import { navigate } from './router.js';
 import * as gemini from './gemini.js';
 import * as repeat from './repeat.js';
@@ -399,26 +399,37 @@ export function openItemColorSheet(itemId) {
   });
 }
 
-export function archiveItem(itemId) {
+/**
+ * Ganze Gruppe (Hauptpunkt + Unterpunkte) in einen Zustand verschieben
+ * ('archived' | 'memory'): Zeitstempel je Element, optional Herkunfts-Titel,
+ * Undo-Toast. Gemeinsamer Kern von archiveItem/toMemory und der Wisch-Aktion.
+ */
+export function moveGroup(itemId, state, stampField, { originTitle, toastText, withHaptic = true } = {}) {
   const it = db.byId(itemId);
-  if (!it) return;
+  if (!it) return [];
   const list = db.byId(it.listId);
   const now = Date.now();
-  const origin = list?.title || it.originTitle || 'Gelöschte Liste';
+  const origin = originTitle !== undefined
+    ? originTitle
+    : (state === 'archived' ? (list?.title || it.originTitle || 'Gelöschte Liste') : undefined);
   const ids = [itemId, ...db.childIds(itemId)];        // Unterpunkte wandern mit
-  ids.forEach((x, i) => db.update(x, { state: 'archived', archivedAt: now + i, originTitle: origin }));
-  haptic(10);
-  undoToast('In Archiv verschoben', () => ids.forEach((x) => db.update(x, { state: 'active', archivedAt: 0 })));
+  ids.forEach((x, i) => {
+    const patch = { state, [stampField]: now + i };
+    if (origin !== undefined) patch.originTitle = origin;
+    db.update(x, patch);
+  });
+  if (withHaptic) haptic(10);
+  undoToast(toastText || (state === 'memory' ? 'In Memory verschoben' : 'In Archiv verschoben'),
+    () => ids.forEach((x) => db.update(x, { state: 'active', [stampField]: 0 })));
+  return ids;
+}
+
+export function archiveItem(itemId) {
+  return moveGroup(itemId, 'archived', 'archivedAt');
 }
 
 export function toMemory(itemId) {
-  const it = db.byId(itemId);
-  if (!it) return;
-  const now = Date.now();
-  const ids = [itemId, ...db.childIds(itemId)];        // Unterpunkte wandern mit
-  ids.forEach((x, i) => db.update(x, { state: 'memory', memoryAt: now + i }));
-  haptic(10);
-  undoToast('In Memory verschoben', () => ids.forEach((x) => db.update(x, { state: 'active', memoryAt: 0 })));
+  return moveGroup(itemId, 'memory', 'memoryAt');
 }
 
 /** Wiederherstellen: immer die ganze Gruppe – ist der Hauptpunkt noch im
@@ -732,7 +743,7 @@ const nearestDurIndex = (v) => {
 
 const dayLabel = (dateStr) => {
   const d = parseISO(dateStr);
-  return `${WEEKDAYS_SHORT[(d.getDay() + 6) % 7]}, ${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+  return `${WEEKDAYS_SHORT[(d.getDay() + 6) % 7]}, ${fmtDay(d, true)}`;
 };
 
 /** Termin-Sheet: Datum, Uhrzeit, Dauer – für Haupt- und Unterpunkte.
@@ -1096,7 +1107,7 @@ export function openRepeatMoveSheet(itemId, date, time) {
   const key = date || isoDate();
   const d = parseISO(key);
   const label = d
-    ? `${WEEKDAYS[repeat.wdIdx(d.getDay())]} ${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`
+    ? `${WEEKDAYS[repeat.wdIdx(d.getDay())]} ${fmtDay(d)}`
     : key;
   const timeLabel = time ? `auf ${time} Uhr` : 'ohne Uhrzeit (ganztägig)';
 

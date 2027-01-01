@@ -7,7 +7,7 @@
    „Erledigt" heißt: lastDone deckt alle Vorkommen bis heute ab. */
 
 import * as db from './db.js';
-import { isoDate, parseISO, addDays, WEEKDAYS, WEEKDAYS_SHORT } from './util.js';
+import { isoDate, parseISO, addDays, fmtDay, WEEKDAYS, WEEKDAYS_SHORT } from './util.js';
 
 /** Date.getDay() (So=0) auf die Mo=0-Ordnung der WEEKDAYS-Arrays umrechnen. */
 export const wdIdx = (g) => (g + 6) % 7;
@@ -152,7 +152,7 @@ export function dueLabel(d, today = new Date()) {
   if (diff === 0) return 'heute';
   if (diff === 1) return 'morgen';
   if (diff === -1) return 'gestern';
-  return `${WEEKDAYS[wdIdx(d.getDay())]} ${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`;
+  return `${WEEKDAYS[wdIdx(d.getDay())]} ${fmtDay(d)}`;
 }
 
 /** Alle aktiven Wiederholungs-Punkte, die an Datum D im Kalender sichtbar

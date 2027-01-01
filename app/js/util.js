@@ -74,6 +74,14 @@ export const addDays = (d, n) => {
   return x;
 };
 
+/** Datum deutsch: „TT.MM.“ bzw. mit Jahr „TT.MM.JJJJ“ (Date oder ISO-String). */
+export function fmtDay(d, withYear = false) {
+  const x = d instanceof Date ? d : parseISO(d);
+  const day = String(x.getDate()).padStart(2, '0');
+  const mon = String(x.getMonth() + 1).padStart(2, '0');
+  return withYear ? `${day}.${mon}.${x.getFullYear()}` : `${day}.${mon}.`;
+}
+
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 
 /** Zeitraum einer Woche: „12.–18. Okt 2026“ */
@@ -91,11 +99,21 @@ export function isoWeek(mon) {
   return 1 + Math.round((d - firstThu) / (7 * 86_400_000));
 }
 
+/** Uhrzeit „HH:MM“ -> Minuten seit Mitternacht. */
+export function minutesOf(time) {
+  const [h, m] = String(time || '0:00').split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+/** Minuten -> „HH:MM“. */
+export function fmtHM(mins) {
+  return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(Math.round(mins) % 60).padStart(2, '0')}`;
+}
+
 /** „14:30“ + Minuten -> „15:30“ (Endzeit eines Termins) */
 export function addMinutesToTime(time, mins) {
-  const [h, m] = String(time || '00:00').split(':').map(Number);
-  const t = (((h || 0) * 60 + (m || 0) + (mins || 0)) % 1440 + 1440) % 1440;
-  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+  const t = ((minutesOf(time) + (mins || 0)) % 1440 + 1440) % 1440;
+  return fmtHM(t);
 }
 
 /* ---------------- Physik / Animation ---------------- */

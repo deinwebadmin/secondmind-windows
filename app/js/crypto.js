@@ -44,7 +44,7 @@ function b64(buf) {
   return btoa(s);
 }
 
-function unb64(str) {
+export function unb64(str) {
   const bin = atob(str);
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
@@ -271,28 +271,22 @@ export const isEncoded = (raw) => !!(raw && raw.ct && raw.iv);
    Format: iv(12 Byte) || Chiffretext inkl. GCM-Tag. Metadaten (content-Typ,
    Größe) bleiben als Klartext-Metadaten bestehen, die Dateibyte nicht. */
 
-export async function sealBytes(bytes) {
+/** Gemeinsamer Kern: Bytes mit der DEK versiegeln (AAD „anhang|blob“). */
+async function sealRaw(src) {
   if (!dekKey) throw new Error('Schlüssel nicht initialisiert');
-  const src = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const iv = freshIv();
-  const ct = await subtle.encrypt(
+  const ct = new Uint8Array(await subtle.encrypt(
     { name: 'AES-GCM', iv, additionalData: aadFor('anhang', 'blob') }, dekKey, src,
-  );
-  const out = new Uint8Array(iv.length + ct.byteLength);
-  out.set(iv, 0);
-  out.set(new Uint8Array(ct), iv.length);
-  return out;
+  ));
+  return { iv, ct };
 }
 
-export async function openBytes(packed) {
-  if (!dekKey || !packed) return null;
+/** Gemeinsamer Kern: verschlüsselte Bytes öffnen (null bei fremdem Schlüssel). */
+async function openRaw(iv, ct, version) {
+  if (!dekKey) return null;
   try {
-    const buf = packed instanceof Uint8Array ? packed : new Uint8Array(packed);
-    if (buf.length <= IV_LEN) return null;
-    const iv = buf.subarray(0, IV_LEN);
-    const ct = buf.subarray(IV_LEN);
     const pt = await subtle.decrypt(
-      { name: 'AES-GCM', iv, additionalData: aadFor('anhang', 'blob') }, dekKey, ct,
+      { name: 'AES-GCM', iv, additionalData: aadFor('anhang', 'blob', version) }, dekKey, ct,
     );
     return new Uint8Array(pt);
   } catch {
@@ -300,16 +294,27 @@ export async function openBytes(packed) {
   }
 }
 
+export async function sealBytes(bytes) {
+  const src = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const { iv, ct } = await sealRaw(src);
+  const out = new Uint8Array(iv.length + ct.length);
+  out.set(iv, 0);
+  out.set(ct, iv.length);
+  return out;
+}
+
+export async function openBytes(packed) {
+  if (!dekKey || !packed) return null;
+  const buf = packed instanceof Uint8Array ? packed : new Uint8Array(packed);
+  if (buf.length <= IV_LEN) return null;
+  return openRaw(buf.subarray(0, IV_LEN), buf.subarray(IV_LEN));
+}
+
 /* ---------------- Anhänge (Bytes) ---------------- */
 
 export async function encodeBytes(bytes) {
-  if (!dekKey) throw new Error('Schlüssel nicht initialisiert');
   const src = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  const iv = freshIv();
-  const ct = await subtle.encrypt(
-    { name: 'AES-GCM', iv, additionalData: aadFor('anhang', 'blob') },
-    dekKey, src,
-  );
+  const { iv, ct } = await sealRaw(src);
   const out = { rev: 1, keyId: KEY_ID, iv: b64(iv), ct: b64(ct) };
   zero(src);
   return out;
@@ -319,19 +324,11 @@ export async function decodeBytes(env) {
   if (!env) return null;
   if (!env.ct) return env;                        // Legacy-Klartext
   if (!dekKey) return null;
-  try {
-    const iv = unb64(env.iv || '');
-    const ct = unb64(env.ct || '');
-    const pt = await subtle.decrypt(
-      { name: 'AES-GCM', iv, additionalData: aadFor('anhang', 'blob', `sm2:${env.keyId || KEY_ID}`) },
-      dekKey, ct,
-    );
-    const out = new Uint8Array(pt);
-    zero(iv, ct);
-    return out;
-  } catch {
-    return null;
-  }
+  const iv = unb64(env.iv || '');
+  const ct = unb64(env.ct || '');
+  const out = await openRaw(iv, ct, `sm2:${env.keyId || KEY_ID}`);
+  if (out) zero(iv, ct);
+  return out;
 }
 
 /* ---------------- Transport (LAN-Pairing) ---------------- */

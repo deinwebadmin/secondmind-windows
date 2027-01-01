@@ -4,7 +4,7 @@
 import * as db from './db.js';
 import * as S from './sheets.js';
 import * as sync from './sync.js';
-import { esc, ICON, fmtRel, fmtDate, yearOf, download, fmtBytes, haptic, APP_VERSION, debounce, uid, durLabel, swallowNextClick, tagChip, mondayOfWeek, addDays, weekLabel, isoWeek, isoDate, WEEKDAYS_SHORT } from './util.js';
+import { esc, ICON, fmtRel, fmtDate, fmtDay, fmtHM, minutesOf, yearOf, download, fmtBytes, haptic, APP_VERSION, debounce, uid, durLabel, swallowNextClick, tagChip, mondayOfWeek, addDays, weekLabel, isoWeek, isoDate, WEEKDAYS_SHORT } from './util.js';
 import { cardSwipeHtml, noteCardHtml, listCardHtml, cardStyle, bindSwipes, toggleItem } from './parts.js';
 import { navigate } from './router.js';
 import { platform } from './bridge.js';
@@ -346,7 +346,7 @@ function memRowHtml(it, { sub = false, meta = '' } = {}) {
   const note = it.noteId ? db.byId(it.noteId) : null;
   const noteTitle = note && !note.deleted ? (note.title || 'Notiz ohne Titel') : '';
   const planTag = it.plan?.date
-    ? `<button class="plan-tag" data-act="open-item" data-id="${it.id}" title="Termin">📅 ${it.plan.date.slice(8, 10)}.${it.plan.date.slice(5, 7)}.${it.plan.date.slice(0, 4)}${it.plan.time ? ` · ${esc(it.plan.time)}` : ''}</button>`
+    ? `<button class="plan-tag" data-act="open-item" data-id="${it.id}" title="Termin">📅 ${fmtDay(it.plan.date, true)}${it.plan.time ? ` · ${esc(it.plan.time)}` : ''}</button>`
     : '';
   return `
     <div class="item mem${sub ? ' sub' : ''}">
@@ -383,13 +383,7 @@ const GRID_H = HOUR_H * 24;
 const ensureMonday = () => (calMonday ||= mondayOfWeek());
 
 /** Startminuten (0–1439) eines Plans – ohne Uhrzeit = Mitternacht. */
-const startMinOf = (plan) => {
-  const t = String(plan?.time || '00:00').split(':');
-  return Math.max(0, Math.min(1439, (Number(t[0]) || 0) * 60 + (Number(t[1]) || 0)));
-};
-
-/** Minuten -> "HH:MM". */
-const fmtHM = (mins) => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(Math.round(mins) % 60).padStart(2, '0')}`;
+const startMinOf = (plan) => Math.max(0, Math.min(1439, minutesOf(plan?.time || '00:00')));
 
 export function renderCalendar() {
   const v = view();
@@ -436,7 +430,7 @@ export function renderCalendar() {
     heads += `
       <div class="cal-col-head${isToday ? ' is-today' : ''}">
         <span class="ch-day">${WEEKDAYS_SHORT[i]}</span>
-        <span class="ch-date">${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.</span>
+        <span class="ch-date">${fmtDay(d)}</span>
         ${isToday ? '<span class="today-tag">Heute</span>' : ''}
       </div>`;
 
@@ -578,12 +572,6 @@ function bindTrayDrag(v) {
   });
 }
 
-/** Minuten aus „HH:MM“ – für Zeiten wiederkehrender Punkte. */
-const timeToMin = (t) => {
-  const [h, m] = String(t || '0:00').split(':').map(Number);
-  return (h || 0) * 60 + (m || 0);
-};
-
 /** Notiz-Rückverweis für einen Eintrag (Titel oder null). */
 function noteSubOf(it) {
   const note = it.noteId ? db.byId(it.noteId) : null;
@@ -617,7 +605,7 @@ function calEntriesHtml(items, reps = [], dateKey = '') {
     ...items.map((it) => ({ it, s: startMinOf(it.plan), dur: Math.max(Number(it.plan?.dur) || 0, 15), rep: false })),
     ...reps.map((it) => {
       const t = repeat.repeatTimeOn(it, dateKey);
-      return { it, s: timeToMin(t.time), dur: Math.max(Number(t.dur) || 30, 15), rep: true };
+      return { it, s: minutesOf(t.time), dur: Math.max(Number(t.dur) || 30, 15), rep: true };
     }),
   ].sort((a, b) => a.s - b.s);
   if (!all.length) return '';
@@ -718,7 +706,7 @@ function bindCalendar() {
       const r = col.getBoundingClientRect();
       let min = Math.round(((e.clientY - r.top) / HOUR_H * 60) / 15) * 15;   // Viertelstunde
       min = Math.max(0, Math.min(23 * 60 + 45, min));
-      const time = `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+      const time = fmtHM(min);
       haptic(6);
       S.openPlanChooser({ date: col.dataset.date, time });
     });

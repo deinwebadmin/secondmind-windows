@@ -637,10 +637,11 @@ function handleSwipeAction(id, dir, mode) {
     if (dir === 'left') {           // Memory (oder Archiv bei einfacher Liste)
       const list = db.byId(rec.listId);
       if (list?.template === 'simple') {
-        const ids = [id, ...db.childIds(id)];      // Unterpunkte wandern mit
-        const now = Date.now();
-        ids.forEach((x, i) => db.update(x, { state: 'archived', archivedAt: now + i, originTitle: list.title || 'Liste' }));
-        S.undoToast('Ins Archiv verschoben', () => ids.forEach((x) => db.update(x, { state: 'active', archivedAt: 0 })));
+        S.moveGroup(id, 'archived', 'archivedAt', {
+          originTitle: list.title || 'Liste',
+          toastText: 'Ins Archiv verschoben',
+          withHaptic: false,
+        });
       } else if (db.getSetting('memoryEnabled')) {
         S.toMemory(id);
       } else {

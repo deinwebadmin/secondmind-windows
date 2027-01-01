@@ -233,9 +233,7 @@ function idTokenClaims(idToken, clientIdValue) {
     if (!part) return null;
     const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
     const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
-    const bin = atob(b64 + pad);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const bytes = C.unb64(b64 + pad);
     const p = JSON.parse(new TextDecoder().decode(bytes));
 
     const aud = Array.isArray(p.aud) ? p.aud : [p.aud];
