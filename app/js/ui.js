@@ -4,6 +4,7 @@
 import * as db from './db.js';
 import * as S from './sheets.js';
 import * as A from './actions.js';
+import * as auth from './auth.js';
 import * as sync from './sync.js';
 import * as gemini from './gemini.js';
 import * as repeat from './repeat.js';
@@ -407,43 +408,8 @@ function openNoteLinkChooser(id) {
           handle.close();
           setTimeout(() => {
             if (a === 'link') S.openLinkSheet(id);
-            if (a === 'todo') openItemPicker(id);
+            if (a === 'todo') S.openItemPicker(id);
           }, 250);
-        };
-      });
-    },
-  });
-}
-
-/** To-Do-Punkt mit einer Notiz verknüpfen (aus der Notiz heraus). */
-function openItemPicker(noteId) {
-  const items = db.recs('item').filter((i) => i.state === 'active' && !i.done).slice(0, 60);
-  S.openSheet({
-    title: 'To-Do wählen',
-    headLeft: '<span style="width:60px"></span>',
-    headRight: '<button class="sh-btn" data-close>Abbrechen</button>',
-    body: `<div class="settings-group">
-      ${items.length ? items.map((it) => {
-        const l = db.byId(it.listId);
-        const on = (db.byId(noteId)?.linkedItems || []).includes(it.id);
-        return `<button class="row tappable" data-pick="${it.id}">
-          <span class="r-label">${esc(it.text || 'Ohne Text')}</span>
-          <span class="r-value">${on ? '✓' : esc(l?.title || '')}</span>
-        </button>`;
-      }).join('') : '<div class="row"><span class="r-label" style="color:var(--label-2)">Keine offenen Punkte</span></div>'}
-    </div>`,
-    onMount(sheet, handle) {
-      sheet.querySelector('[data-close]').onclick = () => handle.close();
-      sheet.querySelectorAll('[data-pick]').forEach((b) => {
-        b.onclick = () => {
-          const itemId = b.dataset.pick;
-          const note = db.byId(noteId);
-          const item = db.byId(itemId);
-          if (!note || !item) return;
-          const on = (note.linkedItems || []).includes(itemId);
-          A.linkNoteToItem(itemId, on ? null : noteId);   // beidseitig setzen/lösen
-          haptic(8);
-          handle.close();
         };
       });
     },
@@ -754,12 +720,12 @@ function handleAction(act, id, el, e) {
       db.update(id, { files });
       return;
     }
-    case 'link-todo': openItemPicker(route.params.id); return;
+    case 'link-todo': S.openItemPicker(route.params.id); return;
 
     /* --- Einstellungen --- */
-    case 'connect': doConnect(); return;
-    case 'reconnect': doReconnect(); return;
-    case 'disconnect': doDisconnect(); return;
+    case 'connect': auth.doConnect(); return;
+    case 'reconnect': auth.doReconnect(); return;
+    case 'disconnect': auth.doDisconnect(); return;
     case 'sync-now':
       sync.syncNow();
       S.toast('Synchronisation gestartet');
@@ -770,11 +736,11 @@ function handleAction(act, id, el, e) {
     case 'check-update': checkForUpdate({ manual: true }); return;
 
     /* --- Willkommen (Onboarding) --- */
-    case 'w-connect': doConnect(goAfterWelcome); return;
+    case 'w-connect': auth.doConnect(auth.goAfterWelcome); return;
     case 'w-local':
       db.setSetting('syncMode', 'none');
       S.toast('Alles klar – secondmind läuft lokal');
-      goAfterWelcome();
+      auth.goAfterWelcome();
       return;
 
     /* --- Schlüssel & Geräte (Pairing, Sicherung) --- */
@@ -788,145 +754,6 @@ function handleAction(act, id, el, e) {
       keyFlow(act);
       return;
   }
-}
-
-/* ---------------- Verbindungs-Flows ---------------- */
-
-/** Nach der Onboarding-Entscheidung: erst Schlüssel sichern, dann Startseite. */
-function goAfterWelcome() {
-  navigate(db.getSetting('keyBackupDone') ? '#/' : '#/schluessel');
-}
-
-/**
- * Verbinden. `after` läuft NUR bei Erfolg – ein Fehlschlag darf niemals
- * weiter navigieren (sonst landet man beim Onboarding ohne Anmeldung
- * trotzdem auf der Schlüssel-Seite, als wäre alles gelungen).
- */
-async function doConnect(after = null) {
-  try {
-    const res = await sync.connect();
-    if (res?.needsManual) {
-      openManualAuth(res.hint, after);
-      return;
-    }
-    if (res?.ok) {
-      S.toast(res.switched
-        ? 'Konto gewechselt – secondmind nutzt jetzt dieses Google-Konto'
-        : 'Google Drive verbunden');
-      sync.syncNow();
-      if (after) after(); else render();
-      return;
-    }
-    if (res?.error) {
-      S.toast(res.error === 'popup-blockiert'
-        ? 'Das Anmeldefenster wurde blockiert – erlaube Pop-ups für secondmind und versuche es erneut'
-        : sync.fmtAuthError(res.error) || 'Anmeldung fehlgeschlagen', { type: 'error', duration: 7000 });
-      render();
-      return;
-    }
-    render();                       // abgebrochen -> hier bleiben
-  } catch (e) {
-    S.toast(e.message || 'Verbindung fehlgeschlagen', { type: 'error', duration: 6000 });
-    if (!db.getSetting('clientId')) {
-      // Ohne Client-ID startet keine Anmeldung – direkt nachtragen und
-      // den Flow danach automatisch fortsetzen.
-      openClientIdSheet(after);
-      return;
-    }
-    render();                       // Fehler -> hier bleiben, nicht weiter navigieren
-  }
-}
-
-/** Client-ID nachtragen (Onboarding + Einstellungen) und ggf. Anmeldung fortsetzen. */
-function openClientIdSheet(after = null) {
-  S.openSheet({
-    title: 'Google Client-ID eintragen',
-    headLeft: '<span style="width:60px"></span>',
-    headRight: '<button class="sh-btn" data-close>Abbrechen</button>',
-    body: `
-      <p class="confirm-text">
-        Ohne eigene Client-ID kann secondmind sich nicht bei Google anmelden.
-        Trage sie ein – sie gilt dann für alle weiteren Schritte.
-      </p>
-      <input class="text-in" id="cidInput" placeholder="….apps.googleusercontent.com"
-             spellcheck="false" autocapitalize="off" autocomplete="off">
-      <span class="r-note" style="display:block;margin-top:10px">
-        Typ „Desktop-App“ in der Google Cloud Console erstellen und die Drive-API aktivieren.
-        Jeder Nutzer trägt seine eigene ID ein – alle Geräte eines Nutzers nutzen dieselbe ID.
-      </span>
-      <button class="btn" data-apply style="margin-top:14px">Speichern und fortfahren</button>`,
-    onMount(sheet, handle) {
-      const input = sheet.querySelector('#cidInput');
-      setTimeout(() => input.focus(), 60);
-      sheet.querySelector('[data-close]').onclick = () => { handle.close(); render(); };
-      sheet.querySelector('[data-apply]').onclick = () => {
-        const v = input.value.trim();
-        if (!v) { S.toast('Bitte eine Client-ID eintragen', { type: 'error' }); return; }
-        db.setSetting('clientId', v);
-        handle.close();
-        S.toast('Client-ID gespeichert');
-        doConnect(after);
-      };
-    },
-  });
-}
-
-/**
- * Banner „Verbindung abgelaufen“ (C.3): zuerst stille Wiederanmeldung
- * (prompt=none), erst wenn Google ablehnt, kommt der interaktive Flow.
- */
-async function doReconnect() {
-  S.toast('Versuche stille Wiederanmeldung …');
-  const res = await sync.silentReconnect();
-  if (res?.ok) {
-    S.toast('Wieder verbunden');
-    sync.syncNow();
-    render();
-    return;
-  }
-  if (res?.needsManual) { openManualAuth(res.hint); return; }
-  doConnect();
-}
-
-function openManualAuth(hint, after = null) {
-  S.openSheet({
-    title: 'Manuell abschließen',
-    headLeft: '<span style="width:60px"></span>',
-    headRight: '<button class="sh-btn" data-close>Abbrechen</button>',
-    body: `
-      <p class="confirm-text">${esc(hint || 'Kopiere die Adresse, die nach der Anmeldung angezeigt wird (http://127.0.0.1:…).')}</p>
-      <input class="text-in" id="redir" placeholder="http://127.0.0.1:…/oauth?code=…" spellcheck="false" autocapitalize="off">
-      <button class="btn" data-apply style="margin-top:14px">Verknüpfung abschließen</button>`,
-    onMount(sheet, handle) {
-      sheet.querySelector('[data-close]').onclick = () => handle.close();
-      sheet.querySelector('[data-apply]').onclick = async () => {
-        const parsed = (await import('./bridge.js')).parseRedirect(sheet.querySelector('#redir').value);
-        if (!parsed.code) { S.toast('Kein gültiger Code in der URL', { type: 'error' }); return; }
-        try {
-          await sync.exchangeCode(parsed.code, parsed.redirectUri);
-          handle.close();
-          S.toast('Google Drive verbunden');
-          sync.syncNow();
-          if (after) after(); else render();
-        } catch (err) {
-          S.toast(err.message || 'Fehler', { type: 'error', duration: 6000 });
-        }
-      };
-    },
-  });
-}
-
-async function doDisconnect() {
-  const ok = await S.confirm({
-    title: 'Verbindung trennen?',
-    text: 'Die lokalen Daten bleiben erhalten, es wird nur nicht mehr mit Drive synchronisiert.',
-    confirmLabel: 'Trennen',
-    danger: false,
-  });
-  if (!ok) return;
-  await sync.disconnect();
-  S.toast('Verbindung getrennt');
-  render();
 }
 
 async function doWipe() {

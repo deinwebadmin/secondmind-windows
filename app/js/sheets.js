@@ -8,6 +8,7 @@ import * as repeat from './repeat.js';
 import { TAG_COLORS, WEEKDAYS, WEEKDAYS_SHORT, esc, fmtDay, haptic, isoDate, parseISO, uid } from './util.js';
 import { navigate } from './router.js';
 import { openSheet, toast, guardedDelete } from './sheet.js';
+import { linkNoteToItem } from './actions.js';
 
 /* ---------------- Erstellen (FAB) ---------------- */
 
@@ -739,6 +740,41 @@ export function openRepeatMoveSheet(itemId, date, time) {
             toast(time ? `Nur ${label}: ${time} Uhr` : `Termin am ${label} ohne Zeit`);
           }
           haptic(10);
+        };
+      });
+    },
+  });
+}
+
+/** To-Do-Punkt mit einer Notiz verknüpfen (aus der Notiz heraus). */
+export function openItemPicker(noteId) {
+  const items = db.recs('item').filter((i) => i.state === 'active' && !i.done).slice(0, 60);
+  openSheet({
+    title: 'To-Do wählen',
+    headLeft: '<span style="width:60px"></span>',
+    headRight: '<button class="sh-btn" data-close>Abbrechen</button>',
+    body: `<div class="settings-group">
+      ${items.length ? items.map((it) => {
+        const l = db.byId(it.listId);
+        const on = (db.byId(noteId)?.linkedItems || []).includes(it.id);
+        return `<button class="row tappable" data-pick="${it.id}">
+          <span class="r-label">${esc(it.text || 'Ohne Text')}</span>
+          <span class="r-value">${on ? '✓' : esc(l?.title || '')}</span>
+        </button>`;
+      }).join('') : '<div class="row"><span class="r-label" style="color:var(--label-2)">Keine offenen Punkte</span></div>'}
+    </div>`,
+    onMount(sheet, handle) {
+      sheet.querySelector('[data-close]').onclick = () => handle.close();
+      sheet.querySelectorAll('[data-pick]').forEach((b) => {
+        b.onclick = () => {
+          const itemId = b.dataset.pick;
+          const note = db.byId(noteId);
+          const item = db.byId(itemId);
+          if (!note || !item) return;
+          const on = (note.linkedItems || []).includes(itemId);
+          linkNoteToItem(itemId, on ? null : noteId);   // beidseitig setzen/lösen
+          haptic(8);
+          handle.close();
         };
       });
     },
