@@ -22,6 +22,10 @@ const checks = [
   ['Keine Klartext-DEK-Log-Ausgabe', !s.includes('console.log(dek')],
   ['Settings-Feld clientId', s.includes('id="clientId"')],
   ['Label Google Drive verknuepfen', s.includes('Google Drive verkn')],
+  ['OAuth: Fehlertexte (fmtAuthError)', s.includes('fmtAuthError')],
+  ['OAuth: Client-ID-Sheet (openClientIdSheet)', s.includes('openClientIdSheet')],
+  ['Pairing: smk1-Praefix', s.includes('smk1:')],
+  ['Pairing: smp1-Praefix', s.includes('smp1:')],
 ];
 
 // Zusaetzliche Markierungen aus der Markliste (Label=text bzw. Label=!text)

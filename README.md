@@ -19,8 +19,8 @@ secondmind/
 ## Installation
 
 1. Aus dem Release herunterladen:
-   - [`secondmind-Setup-1.0.28.exe`](https://github.com/deinwebadmin/secondmind-windows/releases/download/v1.0.28/secondmind-Setup-1.0.28.exe) → Installation mit Startmenü-/Desktop-Verknüpfung, oder
-   - [`secondmind-1.0.28-portable.exe`](https://github.com/deinwebadmin/secondmind-windows/releases/download/v1.0.28/secondmind-1.0.28-portable.exe) → läuft ohne Installation.
+   - [`secondmind-Setup-1.0.29.exe`](https://github.com/deinwebadmin/secondmind-windows/releases/download/v1.0.29/secondmind-Setup-1.0.29.exe) → Installation mit Startmenü-/Desktop-Verknüpfung, oder
+   - [`secondmind-1.0.29-portable.exe`](https://github.com/deinwebadmin/secondmind-windows/releases/download/v1.0.29/secondmind-1.0.29-portable.exe) → läuft ohne Installation.
 2. App starten → oben rechts der Kreis zeigt den Sync-Status.
 3. Google Drive verknüpfen (siehe unten).
 
@@ -201,6 +201,11 @@ MIT
 - [secondmind-android](https://github.com/deinwebadmin/secondmind-android) – dieselbe App für Android (gleiche Google-Client-ID, gleicher Drive-Ordner)
 
 ## Änderungen
+
+### 1.0.29
+- **Struktur aufgeräumt – keine Verhaltensänderung**: Die großen Dateien wurden in kleinere, klar getrennte Module aufgeteilt (Ansichten, Sheets, Aktionen, Verbindungs-Flows, Android-Plugin). Alle Texte, Bedienabläufe und Datenflüsse bleiben gleich
+- **Hilfsfunktionen vereinheitlicht**: Datums-, Zeit- und Byte-Helfer sowie die Gruppen-Aktionen (Archiv/Memory) laufen über gemeinsame Funktionen
+- **Build-Prüfskripte erweitert**: Die Scan-Skripte für ASAR/APK akzeptieren eine eigene Marker-Liste; AGENTS.md für Entwickler ergänzt
 
 ### 1.0.28
 - **Updater repariert & gehärtet**: Der Windows-Updater fand nach einer falschen Asset-Benennung im letzten Release keine Datei mehr; der Abgleich ist jetzt robust gegen Leerzeichen, Punkte und Bindestriche, und Update-Downloads werden künftig per SHA-256-Prüfsumme verifiziert, bevor sie installiert werden
