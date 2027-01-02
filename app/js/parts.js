@@ -3,6 +3,7 @@
 
 import * as db from './db.js';
 import * as S from './sheets.js';
+import * as A from './actions.js';
 import { isExposed } from './gemini.js';
 import * as repeat from './repeat.js';
 import { esc, ICON, fmtRel, spring, rubberband, reducedMotion, haptic, swallowNextClick, tagChip } from './util.js';
@@ -622,7 +623,7 @@ function handleSwipeAction(id, dir, mode) {
   if (rec.kind === 'item') {
     const name = rec.text || 'Punkt';
     if (mode === 'restore' && dir === 'left') {   // Wiederherstellen (Archiv)
-      S.restoreItem(id);                           // ganze Gruppe inkl. Unterpunkten
+      A.restoreItem(id);                           // ganze Gruppe inkl. Unterpunkten
       return;
     }
     if (mode === 'repeat') {         // Wiederkehrende Punkte: Wischen nach
@@ -637,20 +638,20 @@ function handleSwipeAction(id, dir, mode) {
     if (dir === 'left') {           // Memory (oder Archiv bei einfacher Liste)
       const list = db.byId(rec.listId);
       if (list?.template === 'simple') {
-        S.moveGroup(id, 'archived', 'archivedAt', {
+        A.moveGroup(id, 'archived', 'archivedAt', {
           originTitle: list.title || 'Liste',
           toastText: 'Ins Archiv verschoben',
           withHaptic: false,
         });
       } else if (db.getSetting('memoryEnabled')) {
-        S.toMemory(id);
+        A.toMemory(id);
       } else {
-        S.archiveItem(id);
+        A.archiveItem(id);
       }
     } else {                         // Löschen
       S.guardedDelete(name, () => {
         const ids = [id, ...db.childIds(id)];
-        S.deleteItem(id);
+        A.deleteItem(id);
         S.undoToast('Gelöscht', () => ids.forEach((x) => db.update(x, { deleted: 0 })));
       });
     }
@@ -680,7 +681,7 @@ export function toggleItem(id, list) {
     // Simpel: abgehakte Punkte werden entfernt
     const ids = [id, ...db.childIds(id)];
     setTimeout(() => {
-      S.deleteItem(id);
+      A.deleteItem(id);
       haptic(10);
       S.undoToast('Punkt erledigt & entfernt', () => ids.forEach((x) => db.update(x, { deleted: 0 })));
     }, delay);

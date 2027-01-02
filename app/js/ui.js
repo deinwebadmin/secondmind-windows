@@ -3,6 +3,7 @@
 
 import * as db from './db.js';
 import * as S from './sheets.js';
+import * as A from './actions.js';
 import * as sync from './sync.js';
 import * as gemini from './gemini.js';
 import * as repeat from './repeat.js';
@@ -440,7 +441,7 @@ function openItemPicker(noteId) {
           const item = db.byId(itemId);
           if (!note || !item) return;
           const on = (note.linkedItems || []).includes(itemId);
-          S.linkNoteToItem(itemId, on ? null : noteId);   // beidseitig setzen/lösen
+          A.linkNoteToItem(itemId, on ? null : noteId);   // beidseitig setzen/lösen
           haptic(8);
           handle.close();
         };
@@ -587,7 +588,7 @@ function handleAction(act, id, el, e) {
 
     case 'item-archive':
       e.stopPropagation();
-      S.archiveItem(id);                 // immer ins Archiv, inkl. Unterpunkten
+      A.archiveItem(id);                 // immer ins Archiv, inkl. Unterpunkten
       return;
 
     case 'card-tags':
@@ -603,11 +604,11 @@ function handleAction(act, id, el, e) {
         title: 'Notiz verknüpfen',
         current: it.noteId,
         allowUnlink: true,
-        onPick: (noteId) => S.linkNoteToItem(id, noteId),
-        onUnlink: () => S.linkNoteToItem(id, null),
+        onPick: (noteId) => A.linkNoteToItem(id, noteId),
+        onUnlink: () => A.linkNoteToItem(id, null),
         onCreate: () => {
           const n = db.create('note', { title: it.text || '', text: '' });
-          S.linkNoteToItem(id, n.id);
+          A.linkNoteToItem(id, n.id);
           return n.id;
         },
       });
@@ -640,18 +641,18 @@ function handleAction(act, id, el, e) {
 
     case 'unlink-todo': {
       e.stopPropagation();
-      S.linkNoteToItem(id, null);          // id = Punkt
+      A.linkNoteToItem(id, null);          // id = Punkt
       S.toast('Verknüpfung gelöst');
       return;
     }
 
     case 'archive-done':
       e.stopPropagation();
-      S.archiveItem(id);
+      A.archiveItem(id);
       return;
 
     case 'restore-item':
-      S.restoreItem(id);                // ganze Gruppe inkl. Unterpunkten
+      A.restoreItem(id);                // ganze Gruppe inkl. Unterpunkten
       return;
 
     case 'add-sub': {
